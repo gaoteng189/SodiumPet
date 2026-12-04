@@ -14,7 +14,12 @@ permissions:
 
 jobs:
   android:
-    runs-on: ubuntu-latest
+    # 测试里有 Windows 路径用例（UNC、盘符、保留名），所以跑在 windows-latest 上，
+    # 也和本地构建环境一致
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
 
     steps:
       - uses: actions/checkout@v4
@@ -36,9 +41,6 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Make gradlew executable
-        run: chmod +x android/gradlew
-
       # 配了签名密钥才产出可安装的正式包，否则只有未签名包，仅作构建校验
       - name: Prepare signing config
         id: signing
@@ -53,9 +55,10 @@ jobs:
             echo "未配置 ANDROID_KEYSTORE_BASE64，本次只构建未签名 APK"
             exit 0
           fi
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/sodiumpet-release.jks"
+          keystore="$RUNNER_TEMP/sodiumpet-release.jks"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$keystore"
           {
-            echo "storeFile=$RUNNER_TEMP/sodiumpet-release.jks"
+            echo "storeFile=${keystore//\\//}"
             echo "storePassword=$KEYSTORE_PASSWORD"
             echo "keyAlias=$KEY_ALIAS"
             echo "keyPassword=$KEY_PASSWORD"
