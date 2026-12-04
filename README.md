@@ -22,7 +22,7 @@
 
 | 平台 | 状态 | 仓库 |
 |---|---|---|
-| Windows 10/11 | 官方版本，本仓库 | 就是这里 |
+| Windows 10/11 | 官方版本 |  |
 | Android 8.0+ | 悬浮桌宠 + 完整面板（WebView 复用同一套界面） | 本仓库 `android/`，见 [docs/ANDROID.md](docs/ANDROID.md) |
 | Linux（X11 / Wayland） | 社区移植版（XWayland + KDE 全局光标桥接 + 安装脚本） | [git.hinomori-minori.com/deepseek/SodiumPet](https://git.hinomori-minori.com/deepseek/SodiumPet) |
 
