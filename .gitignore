@@ -40,3 +40,6 @@ android/app/src/main/assets/stickers/
 
 # 本地编辑器配置
 .vscode/
+
+# 发布用临时 worktree
+.worktree/

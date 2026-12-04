@@ -27,6 +27,7 @@ import {
   type LlmConfig
 } from '../../../shared/llm'
 import { chatEffect, findPreset, presetsFor, suggestions } from '../../../shared/dialogue'
+import { SseParser, parseFullReply } from '../../../shared/sse'
 import { rollAccident } from '../../../shared/accidents'
 import { barkText, pickBark, pickClickBark, type BarkState } from '../../../shared/barks'
 import { snapshotCatalog } from '../../../shared/catalog'
@@ -104,6 +105,13 @@ function writeJson(key: string, value: unknown): void {
 
 function maskKey(key: string): string {
   return key ? `${key.slice(0, 4)}****${key.slice(-4)}` : ''
+}
+
+/** 渲染层回传的可能是脱敏密钥（sk-1****abcd），这时要保留原密钥 */
+function isMaskedKey(value: string, currentKey: string): boolean {
+  if (!value.includes('****')) return false
+  if (currentKey && value === maskKey(currentKey)) return true
+  return /^.{2,12}\*{4}.{2,12}$/.test(value)
 }
 
 export class PetEngine {
@@ -520,7 +528,7 @@ export class PetEngine {
   setLlm(patch: Partial<LlmConfig>): LlmConfig {
     const before = this.llm.activePersona
     const next = { ...this.llm, ...patch }
-    if (patch.apiKey !== undefined && /^\w{4}\*{4}\w{4}$/.test(String(patch.apiKey))) {
+    if (patch.apiKey !== undefined && isMaskedKey(String(patch.apiKey), this.llm.apiKey)) {
       next.apiKey = this.llm.apiKey
     }
     this.llm = next
@@ -896,24 +904,26 @@ export class PetEngine {
 
     let full = ''
     if (this.native) {
-      let buf = ''
-      full = await this.httpStream(url, headers, body, (raw) => {
-        buf += raw
-        const lines = buf.split('\n')
-        buf = lines.pop() ?? ''
-        for (const line of lines) {
-          const delta = this.parseSse(line)
-          if (delta) {
-            full += delta
-            onChunk(delta)
-          }
+      let rawAll = ''
+      const parser = new SseParser()
+      await this.httpStream(url, headers, body, (raw) => {
+        rawAll += raw
+        for (const delta of parser.push(raw)) {
+          full += delta
+          onChunk(delta)
         }
       })
-      // 最后一行可能没有换行
-      const delta = this.parseSse(buf)
-      if (delta) {
+      for (const delta of parser.flush()) {
         full += delta
         onChunk(delta)
+      }
+      // 中转/代理忽略 stream 时会直接返回完整 JSON
+      if (!full.trim()) {
+        const whole = parseFullReply(rawAll)
+        if (whole) {
+          full = whole
+          onChunk(whole)
+        }
       }
     } else {
       const res = await fetch(url, {
@@ -926,19 +936,27 @@ export class PetEngine {
       if (!res.body) throw new Error('无响应体')
       const reader = res.body.getReader()
       const decoder = new TextDecoder('utf-8')
-      let buf = ''
+      const parser = new SseParser()
+      let rawAll = ''
       for (;;) {
         const { done, value } = await reader.read()
         if (done) break
-        buf += decoder.decode(value, { stream: true })
-        const lines = buf.split('\n')
-        buf = lines.pop() ?? ''
-        for (const line of lines) {
-          const delta = this.parseSse(line)
-          if (delta) {
-            full += delta
-            onChunk(delta)
-          }
+        const text = decoder.decode(value, { stream: true })
+        rawAll += text
+        for (const delta of parser.push(text)) {
+          full += delta
+          onChunk(delta)
+        }
+      }
+      for (const delta of parser.flush()) {
+        full += delta
+        onChunk(delta)
+      }
+      if (!full.trim()) {
+        const whole = parseFullReply(rawAll)
+        if (whole) {
+          full = whole
+          onChunk(whole)
         }
       }
     }
@@ -947,19 +965,6 @@ export class PetEngine {
     const cap = cfg.maxHistory * 2
     if (this.history.length > cap) this.history = this.history.slice(-cap)
     return full
-  }
-
-  private parseSse(raw: string): string {
-    const line = raw.trim()
-    if (!line.startsWith('data:')) return ''
-    const data = line.slice(5).trim()
-    if (!data || data === '[DONE]') return ''
-    try {
-      const json = JSON.parse(data) as { choices?: Array<{ delta?: { content?: string } }> }
-      return json.choices?.[0]?.delta?.content ?? ''
-    } catch {
-      return ''
-    }
   }
 
   async chat(text: string): Promise<{ ok: boolean; reply: string; effect?: string }> {
