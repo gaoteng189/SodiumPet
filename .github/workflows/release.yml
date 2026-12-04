@@ -1,4 +1,7 @@
-name: Release
+name: Release (Android)
+
+# 本仓库只构建 Android 安装包。桌面版（Windows / Linux / macOS）的源码与发布在上游
+# Tian-XiaRi/SodiumPet，这里不再构建、不再上传任何桌面产物。
 
 on:
   push:
@@ -10,23 +13,8 @@ permissions:
   contents: write
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            target: win
-            # 走 npm run dist:win：先 pack，再用仓库自带 rcedit 写小钠图标，最后打 zip
-            command: npm run dist:win
-          - os: ubuntu-latest
-            target: linux
-            command: npx electron-builder --linux AppImage deb --x64 --publish never
-          - os: macos-latest
-            target: mac
-            command: npx electron-builder --mac dmg zip --x64 --arm64 --publish never
-
-    runs-on: ${{ matrix.os }}
+  android:
+    runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v4
@@ -36,43 +24,74 @@ jobs:
           node-version: 22
           cache: npm
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
       - name: Install dependencies
         run: npm ci
 
-      # Electron 45 的包里没有 postinstall，npm ci 之后 dist 是空的，打包会 ENOENT
-      - name: Ensure Electron binary
-        run: node node_modules/electron/install.js
+      - name: Run tests
+        run: npm test
 
-      - name: Build renderer + main
-        run: npm run build
+      - name: Make gradlew executable
+        run: chmod +x android/gradlew
 
-      - name: Package
-        run: ${{ matrix.command }}
+      # 配了签名密钥才产出可安装的正式包，否则只有未签名包，仅作构建校验
+      - name: Prepare signing config
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "未配置 ANDROID_KEYSTORE_BASE64，本次只构建未签名 APK"
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/sodiumpet-release.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/sodiumpet-release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/keystore.properties
+          echo "signed=true" >> "$GITHUB_OUTPUT"
 
-      - name: Upload artifacts
+      - name: Build APK
+        run: npm run android:apk:release
+
+      - name: Collect APK
+        id: apk
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="$(node -p "require('./package.json').version")"
+          fi
+          dir=android/app/build/outputs/apk/release
+          src="$dir/app-release.apk"
+          [ -f "$src" ] || src="$dir/app-release-unsigned.apk"
+          out="SodiumPet-${version}-android.apk"
+          cp "$src" "$out"
+          echo "path=$out" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: SodiumPet-${{ matrix.target }}
-          path: |
-            release/*.zip
-            release/*.AppImage
-            release/*.deb
-            release/*.dmg
-          if-no-files-found: warn
+          name: SodiumPet-android
+          path: ${{ steps.apk.outputs.path }}
+          if-no-files-found: error
 
-  publish:
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/')
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download all artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-
-      - name: Attach to release
+      # 只有 tag 构建且拿到签名密钥时才写进 Release，避免未签名包覆盖正式包
+      - name: Attach APK to release
+        if: startsWith(github.ref, 'refs/tags/') && steps.signing.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/**/*
-          fail_on_unmatched_files: false
-          generate_release_notes: true
+          files: ${{ steps.apk.outputs.path }}
+          fail_on_unmatched_files: true
+          generate_release_notes: false

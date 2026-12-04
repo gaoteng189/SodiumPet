@@ -76,6 +76,9 @@ keyPassword=...
 
 也可以直接用 Android Studio 打开 `android/` 目录，或 `cd android && ./gradlew assembleDebug`。
 
+> 本仓库只出 Android 安装包。`npm run pack` / `dist:win` / `dist:linux` / `dist:mac` 这些桌面打包脚本
+> 是跟随上游源码保留的，本仓库不使用、也不发布任何桌面产物。
+
 ## 目录结构（移动端相关）
 
 ```
@@ -89,11 +92,18 @@ docs/RELEASE-*.md             各版本发布说明
 
 ## 发布流程（维护者）
 
+本仓库只发布 `SodiumPet-<版本>-android.apk`。`.github/workflows/release.yml` 在打 tag 时也只构建
+Android 包（桌面版不构建），配置了签名 secrets 会自动把 APK 挂到对应 Release。
+
 1. 更新版本号：`package.json` 与 `android/app/build.gradle.kts` 的 `versionName` / `versionCode`
 2. 编写 `docs/RELEASE-v<版本>.md`
-3. 构建并签名：`npm run android:apk:release`，产物复制为 `release/SodiumPet-<版本>-android.apk`
+3. 本地构建并签名：`npm run android:apk:release`，产物复制为 `release/SodiumPet-<版本>-android.apk`
 4. 打 tag 并推送：`git tag -a v<版本> && git push origin main v<版本>`
-5. 创建 GitHub Release 并上传 APK：`node scripts/publish-release.mjs v<版本>`
+   - CI 需要以下仓库 secrets 才能产出签名包并附加到 Release，缺省时流水线只留未签名产物：
+     `ANDROID_KEYSTORE_BASE64`（keystore 的 base64）、`ANDROID_KEYSTORE_PASSWORD`、
+     `ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`
+   - 签名包必须用同一个 `CN=SodiumPet` 证书，否则老版本无法覆盖安装
+5. 手动发布（CI 没签名，或要补传时）：`node scripts/publish-release.mjs v<版本>`
 6. **同步 123 云盘**：在本机浏览器打开 <https://yun.123pan.cn/?homeFilePath=44846618>，
    把同一份 APK 上传到该目录，保证与 Release 版本一致
 
