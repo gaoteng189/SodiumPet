@@ -11,16 +11,32 @@ val keystoreProps = Properties().apply {
     if (keystorePropsFile.exists()) keystorePropsFile.inputStream().use { load(it) }
 }
 
+// The official distribution includes both the Java Framework sources and native Core AAR.
+val cubismSdk = rootProject.file(
+    providers.gradleProperty("cubismSdk").orElse(providers.environmentVariable("CUBISM_JAVA_SDK"))
+        .getOrElse("CubismSdkForJava")
+)
+val cubismCore = cubismSdk.resolve("Core/android/Live2DCubismCore.aar")
+val cubismSources = cubismSdk.resolve("Framework/framework/src/main")
+
+val petAssets = tasks.register<Sync>("preparePetAssets") {
+    from(rootProject.file("../assets")) { include("skins/**", "stickers/**") }
+    from(cubismSources.resolve("assets"))
+    into(layout.buildDirectory.dir("generated/petAssets"))
+}
+
 android {
     namespace = "lab.elcross.sodiumpet"
+    sourceSets["main"].java.srcDir(cubismSources.resolve("java"))
+    sourceSets["main"].assets.setSrcDirs(listOf(petAssets.map { it.destinationDir }))
     compileSdk = 35
 
     defaultConfig {
         applicationId = "lab.elcross.sodiumpet"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.3.1"
+        versionCode = 6
+        versionName = "0.4.0"
     }
 
     signingConfigs {
@@ -62,9 +78,21 @@ android {
     }
 }
 
+tasks.named("preBuild") {
+    dependsOn(petAssets)
+    doFirst {
+        check(cubismCore.isFile && cubismSources.resolve("java").isDirectory) {
+            "Set CUBISM_JAVA_SDK or -PcubismSdk to the extracted Cubism 5 SDK for Java R5 folder: https://www.live2d.com/en/sdk/download/java/"
+        }
+    }
+}
+
 dependencies {
+    implementation(files(cubismCore))
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.activity:activity-ktx:1.10.0")
-    implementation("androidx.webkit:webkit:1.12.1")
+    implementation("org.iq80.leveldb:leveldb:0.12")
+    implementation("com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava")
+    implementation("org.iq80.snappy:snappy:0.4")
 }

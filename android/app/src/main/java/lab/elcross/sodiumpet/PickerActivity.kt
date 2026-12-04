@@ -14,8 +14,7 @@ import java.io.File
 import java.util.zip.ZipInputStream
 
 /**
- * 透明的文件选择中转 Activity：选完立即把文件复制进应用私有目录，
- * 然后把结果回传给引擎 WebView（window.__androidPickResult）。
+ * 通过系统文件选择器将资料导入当前档案。
  */
 class PickerActivity : AppCompatActivity() {
 
@@ -47,9 +46,11 @@ class PickerActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val requested = intent.getStringExtra(EXTRA_KIND) ?: "files"
+        kind = if (requested == "audio") "files" else requested
         if (savedInstanceState != null) return
-        kind = intent.getStringExtra(EXTRA_KIND) ?: "files"
-        val mime = intent.getStringExtra(EXTRA_MIME) ?: when (kind) {
+        val mime = intent.getStringExtra(EXTRA_MIME) ?: when (requested) {
+            "audio" -> "audio/*"
             "photos" -> "image/*"
             "skin" -> "application/zip"
             else -> "*/*"
@@ -82,7 +83,7 @@ class PickerActivity : AppCompatActivity() {
     private fun copyIn(uri: Uri): JSONObject? {
         val original = displayName(uri).replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]"), "_")
         val ext = original.substringAfterLast('.', "").lowercase()
-        val home = PetAssets.home(this)
+        val home = NativeGame.home
         return try {
             when (kind) {
                 "photos" -> {
@@ -94,12 +95,18 @@ class PickerActivity : AppCompatActivity() {
                     JSONObject().put("name", name).put("original", original)
                 }
                 "skin" -> {
-                    val id = original.substringBeforeLast('.').let { safeId(it) }
-                    val dir = File(home, "skins/$id").apply { mkdirs() }
-                    contentResolver.openInputStream(uri).use { input ->
-                        unzip(input!!, dir)
+                    val parent = File(home, "skins").apply { mkdirs() }
+                    val base = safeId(original.substringBeforeLast('.'))
+                    val id = if (base == "xiaona" || File(parent, base).exists()) "$base-${System.currentTimeMillis()}" else base
+                    val dir = java.nio.file.Files.createTempDirectory(parent.toPath(), ".import-").toFile()
+                    try {
+                        contentResolver.openInputStream(uri).use { input -> unzip(requireNotNull(input), dir) }
+                        ensureSkinJson(id, dir)
+                        require(File(dir, "skin.json").isFile) { "未找到模型文件" }
+                        check(dir.renameTo(File(parent,id)))
+                    } finally {
+                        dir.deleteRecursively()
                     }
-                    ensureSkinJson(id, dir)
                     JSONObject().put("name", id)
                 }
                 else -> {
@@ -143,10 +150,7 @@ class PickerActivity : AppCompatActivity() {
             while (true) {
                 val entry = zip.nextEntry ?: break
                 val target = File(dir, entry.name)
-                if (!target.canonicalPath.startsWith(root)) {
-                    zip.closeEntry()
-                    continue
-                }
+                require(target.canonicalPath.startsWith(root + File.separator))
                 if (entry.isDirectory) {
                     target.mkdirs()
                 } else {
@@ -166,9 +170,20 @@ class PickerActivity : AppCompatActivity() {
     private fun finishPick(arr: JSONArray) {
         if (reported) return
         reported = true
-        val id = PetRuntime.pendingPick
-        PetRuntime.pendingPick = null
-        if (id != null) PetRuntime.pickResult(id, arr.toString())
+        if (kind in listOf("photos", "files") && arr.length() > 0) {
+            val key = NativeGame.profileKey(kind)
+            val old = NativeGame.read(key) as? JSONArray ?: JSONArray()
+            val list = JSONArray()
+            for (entry in arr.rows()) {
+                val name = entry.getString("name")
+                entry.put("at", System.currentTimeMillis())
+                if (kind == "photos") entry.put("file", name).put("id", name).put("favorite", false).put("category", "默认")
+                list.put(entry)
+            }
+            for (entry in old.rows()) list.put(entry)
+            NativeGame.write(key, list)
+        }
+        setResult(if (arr.length() > 0) Activity.RESULT_OK else Activity.RESULT_CANCELED)
         finish()
         overridePendingTransition(0, 0)
     }

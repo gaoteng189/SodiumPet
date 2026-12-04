@@ -4,6 +4,9 @@
 
 - **Live2D Cubism Core**（`assets/lib/live2dcubismcore.min.js`）：版权归 Live2D Inc. 所有，
   使用需遵守 Live2D Cubism SDK 的许可证条款。本项目仅将其用于渲染 Live2D 模型。
+- Android 版使用 Live2D Inc. 的 Cubism SDK for Java。原生 Core 和 Java Framework 分别适用
+  [Live2D Proprietary Software License](https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html)
+  和 [Live2D Open Software License](https://www.live2d.com/eula/live2d-open-software-license-agreement_en.html)。
 - **pixi.js / pixi-live2d-display**：MIT。
 - **Electron / React / Vite**：MIT。
 - 内置角色立绘、表情包（`assets/stickers/`）与「小钠」相关设定：本仓库作者自制，

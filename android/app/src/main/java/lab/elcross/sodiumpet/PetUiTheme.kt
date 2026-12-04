@@ -19,10 +19,9 @@ data class PetColors(
 object PetUiTheme {
 
     fun resolve(context: Context): PetColors {
-        val prefs = context.getSharedPreferences("overlay", Context.MODE_PRIVATE)
-        val mode = prefs.getString("theme", prefs.getString("themeMode", "night"))
-        val night = mode != "day"
-        val accent = runCatching { Color.parseColor(prefs.getString("accent", "#ffd54a")) }
+        val cfg = NativeGame.config
+        val night = cfg.optString("theme", "night") != "day"
+        val accent = runCatching { Color.parseColor(cfg.optString("accent", "#ffd54a")) }
             .getOrDefault(0xFFFFD54A.toInt())
         val onAccent = if (Color.luminance(accent) > 0.18f) 0xFF16181D.toInt() else Color.WHITE
         return if (night) PetColors(

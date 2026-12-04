@@ -78,7 +78,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(status)
 
         startBtn = button("启动桌宠", primary = true) {
-            if (PetRuntime.engine != null) go("panel") else go("start")
+            if (PetRuntime.running) go("panel") else go("start")
         }
         root.addView(startBtn)
 
@@ -140,7 +140,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun go(destination: String) {
         pending = destination
-        if (PetRuntime.engine != null) {
+        if (PetRuntime.running) {
             updateLaunch()
         } else if (!Settings.canDrawOverlays(this)) {
             waitingPermission = true
@@ -159,7 +159,7 @@ class MainActivity : AppCompatActivity() {
         status.removeCallbacks(refresh)
         refreshStatus()
         val destination = pending
-        if (destination != null && PetRuntime.engine != null) {
+        if (destination != null && PetRuntime.running) {
             pending = null
             when (destination) {
                 "start" -> finish()
@@ -205,7 +205,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshStatus() {
         val granted = Settings.canDrawOverlays(this)
-        val running = PetRuntime.engine != null
+        val running = PetRuntime.running
         status.text = when {
             running -> "桌宠运行中"
             pending != null && !waitingPermission -> "正在唤醒桌宠…"

@@ -16,7 +16,10 @@ import android.provider.Settings
 import android.view.Display
 import android.view.Gravity
 import android.view.WindowManager
-import android.webkit.WebView
+import android.widget.TextView
+import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.view.View
 import android.widget.Toast
 import org.json.JSONObject
 import java.io.File
@@ -25,7 +28,7 @@ import kotlin.math.abs
 
 /**
  * 前台服务：持有悬浮桌宠窗口（可交互）与气泡窗口（不可触摸）。
- * 状态、对话、事件都在桌宠窗口的引擎 WebView 里计算。
+ * 模型、气泡和菜单绑定到同一块屏幕。
  */
 class OverlayService : Service(), DisplayManager.DisplayListener {
 
@@ -34,7 +37,7 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
     private var overlayDisplayId = Display.DEFAULT_DISPLAY
     private var overlay: PetOverlayView? = null
     private var petParams: WindowManager.LayoutParams? = null
-    private var bubbleView: WebView? = null
+    private var bubbleView: TextView? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
     private lateinit var prefs: android.content.SharedPreferences
 
@@ -44,7 +47,16 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
     private var userVisible = true
     private var edgeSnap = true
     private var scale = DEFAULT_SCALE
-    private var syncingScale = false
+    val hasOverlay get() = overlay != null
+    private val handler = Handler(android.os.Looper.getMainLooper())
+    private val hideBubble = Runnable { bubbleView?.visibility = View.INVISIBLE }
+    private val heartbeat = object : Runnable {
+        override fun run() {
+            NativeGame.tick()
+            handler.postDelayed(this, 1000L)
+        }
+    }
+    private var activeSkin = ""
     private var menuView: MenuOverlayView? = null
     private var menuParams: WindowManager.LayoutParams? = null
     private val bubbleWidthDp = 280
@@ -59,6 +71,10 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
         scale = prefs.getFloat("scale", DEFAULT_SCALE).coerceIn(MIN_SCALE, MAX_SCALE)
         PetRuntime.service = this
         startForeground(NOTIFICATION_ID, buildNotification())
+        NativeGame.onConfigChanged = ::applyConfig
+        NativeGame.onMessage = ::say
+        applyConfig()
+        handler.post(heartbeat)
     }
 
     private fun setupWindowManager() {
@@ -128,6 +144,8 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
         }
         overlay = view
         petParams = lp
+        activeSkin = NativeGame.config.optString("currentSkin", "xiaona")
+        view.avatar.load(activeSkin)
         addBubbleWindow()
         refreshVisibility()
         syncBubblePosition()
@@ -135,10 +153,13 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
 
     private fun addBubbleWindow() {
         if (bubbleView != null) return
-        val view = WebView(overlayContext)
-        PetAssets.setupWebView(view, this)
-        view.setBackgroundColor(0x00000000)
-        view.addJavascriptInterface(PetBridge(this, view, "ui"), "AndroidPet")
+        val view = TextView(overlayContext).apply {
+            textSize = 14f
+            maxLines = 5
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            visibility = View.INVISIBLE
+        }
         val lp = WindowManager.LayoutParams(
             dp(bubbleWidthDp),
             dp(bubbleHeightDp),
@@ -159,7 +180,7 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
         }
         bubbleView = view
         bubbleParams = lp
-        view.loadUrl(PetAssets.urlFor("bubble"))
+
     }
 
     private fun syncBubblePosition() {
@@ -187,10 +208,6 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
         syncBubblePosition()
     }
 
-    fun resizeOverlay(widthDp: Int, heightDp: Int) {
-        setScale(widthDp.toFloat() / designWidthDp, commitToEngine = false)
-    }
-
     private fun scaledPixels(designDp: Int, zoom: Float): Int {
         val dm = overlayContext.resources.displayMetrics
         val unit = minOf(dm.density, dm.widthPixels / (designWidthDp * MAX_SCALE),
@@ -208,13 +225,7 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
 
     /** 捏合/按钮结束后写回引擎配置（引擎会广播 config，布局随即同步） */
     fun commitScale() {
-        val target = scale
-        syncingScale = true
-        overlay?.evaluateInEngine(
-            "try{window.pet.setConfig({scale:$target})}catch(e){}"
-        )
-        prefs.edit().putFloat("scale", target).apply()
-        syncingScale = false
+        NativeGame.configure(JSONObject().put("scale", scale.toDouble()))
     }
 
     fun adjustScale(delta: Float) {
@@ -243,34 +254,38 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
             syncBubblePosition()
         }
         if (persist) prefs.edit().putFloat("scale", target).apply()
-        if (commitToEngine) {
-            syncingScale = true
-            overlay?.evaluateInEngine("try{window.pet.setConfig({scale:$target})}catch(e){}")
-            syncingScale = false
-        }
+        if (commitToEngine) commitScale()
     }
 
-    /** 引擎配置变化（面板滑杆、捏合写回）时同步窗口大小 */
-    fun onEngineConfig(payloadJson: String) {
-        if (syncingScale) return
-        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
-            android.os.Handler(android.os.Looper.getMainLooper()).post { onEngineConfig(payloadJson) }
-            return
+    fun applyConfig() {
+        val cfg = NativeGame.config
+        edgeSnap = cfg.optBoolean("edgeSnap", true)
+        setScale(cfg.optDouble("scale", DEFAULT_SCALE.toDouble()).toFloat(), false)
+        val skin = cfg.optString("currentSkin", "xiaona")
+        if (skin != activeSkin) {
+            activeSkin = skin
+            overlay?.avatar?.load(skin)
         }
-        runCatching {
-            val json = JSONObject(payloadJson)
-            edgeSnap = json.optBoolean("edgeSnap", edgeSnap)
-            prefs.edit().putBoolean("edgeSnap", edgeSnap)
-                .putString("theme", json.optString("theme", "night"))
-                .putString("accent", json.optString("accent", "#ffd54a")).apply()
-            if (!json.has("scale")) return
-            val next = json.getDouble("scale").toFloat()
-            val clamped = next.coerceIn(MIN_SCALE, MAX_SCALE)
-            setScale(clamped, commitToEngine = false)
-            if (Math.abs(clamped - next) > 0.01f) {
-                overlay?.evaluateInEngine("try{window.pet.setConfig({scale:$clamped})}catch(e){}")
-            }
-        }
+        refreshVisibility()
+    }
+
+    fun say(message: String) {
+        if (message.isBlank() || !userVisible || PetRuntime.hasScreenOn(overlayDisplayId)) return
+        val view = bubbleView ?: return
+        val colors = PetUiTheme.resolve(overlayContext)
+        view.setTextColor(colors.onSurface)
+        view.background = GradientDrawable().apply { setColor(colors.surface); cornerRadius = dp(16).toFloat() }
+        view.text = message
+        view.visibility = View.VISIBLE
+        handler.removeCallbacks(hideBubble)
+        handler.postDelayed(hideBubble, 4500)
+    }
+
+    fun petTapped() {
+        say(NativeGame.action("pet"))
+        overlay?.avatar?.motion("nod")
+        overlay?.avatar?.expression("happy")
+        handler.postDelayed({ overlay?.avatar?.expression(null) }, 1600L)
     }
 
     fun toggleVisibility() {
@@ -282,13 +297,13 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
         val visible = userVisible && !PetRuntime.hasScreenOn(overlayDisplayId)
         // Keep the engine attached and measured for timers and photo capture.
         petParams?.let { lp ->
-            val flags = if (visible) lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            val flags = if (visible && !NativeGame.config.optBoolean("clickThrough")) lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
                 else lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
             lp.flags = flags
             lp.alpha = if (visible) 1f else 0f
             overlay?.let { runCatching { wm.updateViewLayout(it, lp) } }
         }
-        bubbleView?.visibility = if (visible) android.view.View.VISIBLE else android.view.View.INVISIBLE
+        if (!visible) hideBubble.run()
         if (!visible) closeMenu()
     }
 
@@ -334,67 +349,37 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
         UiActivity.start(this, view, tab, arg)
     }
 
-    fun engineCommand(channel: String, argsJson: String) {
-        val id = "menu-" + System.currentTimeMillis()
-        val js = "try{window.__androidEngineRequest(" +
-            JSONObject.quote(id) + "," + JSONObject.quote(channel) + "," + JSONObject.quote(argsJson) +
-            ")}catch(e){}"
-        overlay?.evaluateInEngine(js)
-    }
-
-    fun capturePet(id: String) {
-        val view = overlay ?: run {
-            PetRuntime.pickResult(id, JSONObject().put("file", "").toString()); return
-        }
-        view.post {
-            try {
-                val bmp: Bitmap = view.drawToBitmap()
-                val dir = File(PetAssets.home(this), "photos").apply { mkdirs() }
-                val name = "capture-${System.currentTimeMillis()}.png"
-                FileOutputStream(File(dir, name)).use { out ->
-                    bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+    fun capturePhoto(done: (String?) -> Unit) {
+        val view = overlay ?: return done(null)
+        view.avatar.capture { image ->
+            val name = image?.let { bmp ->
+                val file = File(File(NativeGame.home, "photos").apply { mkdirs() }, "capture-${System.currentTimeMillis()}.png")
+                try {
+                    file.outputStream().use { check(bmp.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                    file.name
+                } catch (_: Exception) {
+                    file.delete()
+                    null
+                } finally {
+                    bmp.recycle()
                 }
-                bmp.recycle()
-                PetRuntime.pickResult(id, JSONObject().put("file", name).toString())
-            } catch (_: Exception) {
-                PetRuntime.pickResult(id, JSONObject().put("file", "").toString())
             }
+            handler.post { done(name) }
         }
     }
 
-    fun restartSelf() {
-        removeAll()
-        addOverlay()
-    }
-
-    fun quitApp() {
-        removeAll()
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
-        val main = Intent(this, MainActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        }
-        startActivity(main)
-        android.os.Handler(mainLooper).postDelayed({
-            android.os.Process.killProcess(android.os.Process.myPid())
-        }, 400)
-    }
+    fun quitApp() = stopSelfSafely()
 
     private fun removeAll() {
         closeMenu()
         overlay?.let { view ->
-            val engine = view.engineWebView()
-            PetRuntime.detach(engine)
+            view.avatar.release()
             runCatching { wm.removeView(view) }
-            view.removeView(engine)
-            engine.destroy()
         }
         overlay = null
         petParams = null
         bubbleView?.let {
-            PetRuntime.detach(it)
             runCatching { wm.removeView(it) }
-            it.destroy()
         }
         bubbleView = null
         bubbleParams = null
@@ -453,7 +438,7 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        PetRuntime.refreshTheme()
+        applyConfig()
     }
 
     override fun onDisplayAdded(displayId: Int) {}
@@ -467,6 +452,10 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        NativeGame.onMessage = null
+        NativeGame.onConfigChanged = null
+        NativeGame.stop()
         getSystemService(DisplayManager::class.java).unregisterDisplayListener(this)
         if (PetRuntime.service === this) PetRuntime.service = null
         removeAll()

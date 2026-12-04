@@ -72,8 +72,8 @@ class MenuOverlayView(
         item(more, "商店") { act { service.openUi("panel", "shop", "") } }
         item(more, "设置") { act { service.openUi("panel", "settings", "") } }
         item(more, "资料库") { act { service.openUi("storage", "", "") } }
-        item(more, "睡觉 / 叫醒") { act { service.engineCommand("action", "[\"sleep\"]") } }
-        item(more, "取消当前活动") { act { service.engineCommand("action", "[\"canceljob\"]") } }
+        item(more, "睡觉 / 叫醒") { act { service.say(NativeGame.action("sleep")) } }
+        item(more, "取消当前活动") { act { service.say(NativeGame.action("canceljob")) } }
         item(more, "退出") { act { service.quitApp() } }
 
         val scroll = ScrollView(context).apply {

@@ -1,0 +1,269 @@
+package lab.elcross.sodiumpet
+
+import android.app.AlertDialog
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+import kotlin.random.Random
+
+class NativeChat(private val activity: UiActivity) {
+    private val game = NativeGame
+    private val content by lazy {
+        activity.resources.openRawResource(R.raw.chat_dialogue).bufferedReader().use { JSONObject(it.readText()) }
+    }
+    private val worker = Executors.newSingleThreadExecutor()
+    private var pending = false
+    @Volatile private var closed = false
+    @Volatile private var connection: HttpURLConnection? = null
+    private var transcript: LinearLayout? = null
+    private var currentPage: NativePage? = null
+    private var streaming = ""
+    private var activeRequestProfile = ""
+    private var draftField: EditText? = null
+
+    fun show(page: NativePage) {
+        currentPage = page
+        page.title("聊天")
+        val log = game.read(game.profileKey("chatlog")) as? JSONArray ?: JSONArray()
+        val scroll = ScrollView(activity)
+        val lines = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        transcript = lines
+        scroll.addView(lines)
+        val height = (activity.resources.displayMetrics.heightPixels * 0.40f).toInt().coerceAtLeast(page.dp(160))
+        page.body.addView(scroll,LinearLayout.LayoutParams(-1,height))
+        for (record in log.rows()) bubble(record.optString("text"),record.optString("role") == "user")
+        if (pending && activeRequestProfile == game.activeProfile) bubble(streaming.ifEmpty { "正在回复…" },false)
+        scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
+        val field = EditText(activity).apply {
+            hint = "和" + game.state.optString("name","小钠") + "说句话"
+            minHeight = page.dp(48)
+            maxLines = 3
+            setTextColor(page.colors.onSurface)
+            setHintTextColor(page.colors.onVariant)
+            imeOptions = EditorInfo.IME_ACTION_SEND
+            setSingleLine(true)
+        }
+        page.body.addView(field)
+        draftField = field
+        fun submit() {
+            val value = field.text.toString().trim()
+            if (value.isEmpty()) return
+            if (pending) { activity.toast("请稍候，上一条消息还在回复中"); return }
+            field.setText("")
+            send(value)
+        }
+        field.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEND) { submit(); true } else false
+        }
+        page.button("发送") { submit() }
+        page.button("选择话题") { if (!pending) choosePreset() else activity.toast("请稍候") }
+        if (log.length() != 0) page.button("清空聊天记录") {
+            AlertDialog.Builder(activity).setMessage("清空这个档案的聊天记录？")
+                .setPositiveButton("清空") { _,_ ->
+                    if (!pending) { game.write(game.profileKey("chatlog"),JSONArray()); renderAgain() }
+                    else activity.toast("请等当前回复完成后再清空")
+                }.setNegativeButton("取消",null).show()
+        }
+    }
+    private fun bubble(text: String, mine: Boolean): TextView? {
+        val page = currentPage ?: return null
+        val stack = transcript ?: return null
+        return TextView(activity).apply {
+            this.text = text
+            textSize = 15f
+            setTextColor(if (mine) page.colors.onAccent else page.colors.onSurface)
+            setTextIsSelectable(true)
+            setPadding(page.dp(12),page.dp(9),page.dp(12),page.dp(9))
+            maxWidth = (activity.resources.displayMetrics.widthPixels * 0.78f).toInt()
+            background = GradientDrawable().apply {
+                cornerRadius = page.dp(14).toFloat()
+                setColor(if (mine) page.colors.accent else page.colors.surface2)
+            }
+            stack.addView(this,LinearLayout.LayoutParams(-2,-2).apply {
+                gravity = if (mine) Gravity.END else Gravity.START
+                bottomMargin = page.dp(7)
+            })
+        }
+    }
+    private fun renderAgain() {
+        val page = currentPage ?: return
+        if (transcript?.isAttachedToWindow != true) return
+        val draft = draftField?.text?.toString().orEmpty()
+        page.body.removeAllViews()
+        show(page)
+        draftField?.setText(draft)
+    }
+    private fun append(key: String, role: String, text: String) {
+        val log = game.read(key) as? JSONArray ?: JSONArray()
+        while (log.length() >= 80) log.remove(0)
+        log.put(JSONObject().put("role",role).put("text",text).put("at",System.currentTimeMillis()))
+        game.write(key,log)
+    }
+    private fun choosePreset() {
+        val flavor = if (game.normal) "normal" else "chemistry"
+        val pool = content.getJSONObject("presets").getJSONArray(flavor).rows()
+        val now = System.currentTimeMillis()
+        var cycle = game.state.optJSONObject("presets")
+        if (cycle == null || cycle.optString("flavor") != flavor || cycle.optLong("cycleAt") <= now || !cycle.has("ids")) {
+            cycle = JSONObject().put("flavor",flavor).put("cycleAt",now + 1_800_000)
+                .put("ids",JSONArray(pool.shuffled().take(Random.nextInt(5,8)).map { it.getString("id") })).put("used",JSONArray())
+            game.state.put("presets",cycle)
+            game.flush()
+        }
+        val ids = cycle.getJSONArray("ids")
+        val used = cycle.optJSONArray("used") ?: JSONArray().also { cycle.put("used",it) }
+        val options = (0 until ids.length()).mapNotNull { i ->
+            pool.find { it.getString("id") == ids.optString(i) && (0 until used.length()).none { j -> used.optString(j) == ids.optString(i) } }
+        }
+        if (options.isEmpty()) { activity.toast("本轮话题已聊完，稍后再来"); return }
+        val labels = options.map { it.getString(if (game.normal) "textNormal" else "text") }.toTypedArray()
+        AlertDialog.Builder(activity).setTitle("选择话题").setItems(labels) { _,i ->
+            val entry = options[i]
+            val score = listOf("mood","electron","satiety","paraffin").map { game.stats.optDouble(it) }.average()
+            val probability = if (entry.optString("kind") == "random") 0.5 else (0.35 + (score - 50) / 125).coerceIn(0.15,0.85)
+            val good = Random.nextDouble() < probability
+            used.put(entry.getString("id"))
+            val effects = entry.getJSONObject(if (good) "good" else "bad")
+            game.applyEffects(effects)
+            val answer = entry.getString(if (good) "replyGood" else "replyBad")
+            val key = game.profileKey("chatlog")
+            append(key,"user",labels[i]); append(key,"assistant",answer)
+            game.onMessage?.invoke(answer)
+            activity.toast(effects.optString("toast"))
+            renderAgain()
+        }.setNegativeButton("关闭",null).show()
+    }
+    private fun effect(text: String) {
+        val rules = listOf(
+            "摸头|摸摸|乖|抱抱" to mapOf("mood" to 4,"bond" to 1), "夸|可爱|好看|厉害|喜欢" to mapOf("mood" to 3,"bond" to 1),
+            "吃饭|吃点什么|饿不饿" to mapOf("satiety" to 5), "睡|休息|困" to mapOf("electron" to 5),
+            "钠离子|Na\\+|失电子" to mapOf("mood" to -3), "扔进水里|丢水里|加水|遇水" to mapOf("mood" to -4),
+            "抛光|擦一擦|变暗" to mapOf("mood" to 2,"bond" to 1))
+        rules.firstOrNull { Regex(it.first).containsMatchIn(text) }?.let { game.applyEffects(JSONObject(it.second)) }
+    }
+    private fun systemPrompt(cfg: JSONObject): String {
+        val card = cfg.optJSONArray("personas")?.rows()?.find { it.optString("id") == cfg.optString("activePersona","xiaona") }
+        val persona = card?.optString("prompt")?.trim().orEmpty()
+        val flavor = if (game.normal) "normal" else "chemistry"
+        val owner = cfg.optString("userName").ifBlank { "你" }
+        val base = persona.ifBlank { content.getJSONObject("prompt").getString(flavor).replace("__OWNER__",owner) }
+        return "$base\n称呼主人：$owner。角色：" + game.state.optString("name") + "。当前等级：" + game.level +
+            "。经费：" + game.state.optLong("money") + "。当前状态：" + game.stats.toString()
+    }
+    private fun knowledge(question: String): String {
+        val terms = Regex("[A-Za-z0-9]{2,}|[\\p{IsHan}]").findAll(question.lowercase()).map { it.value }.toSet()
+        if (terms.isEmpty()) return ""
+        return File(game.home,"kb").listFiles().orEmpty().filter { it.isFile && it.extension.lowercase() in setOf("txt","md") }
+            .mapNotNull { file ->
+                val text = runCatching { file.bufferedReader().use { it.readText().take(20000) } }.getOrNull() ?: return@mapNotNull null
+                val matches = terms.map { text.indexOf(it,ignoreCase=true) }.filter { it >= 0 }
+                if (matches.isEmpty()) null else matches.size to ("【" + file.name + "】" + text.substring((matches.min() - 100).coerceAtLeast(0)).take(550))
+            }.sortedByDescending { it.first }.take(3).joinToString("\n") { it.second }
+    }
+    private fun send(text: String) {
+        val key = game.profileKey("chatlog")
+        activeRequestProfile = game.activeProfile
+        val cfg = game.read(game.profileKey("llm")) as? JSONObject ?: JSONObject()
+        val prior = game.read(key) as? JSONArray ?: JSONArray()
+        val messages = JSONArray()
+        val system = systemPrompt(cfg)
+        for (row in prior.rows().takeLast(cfg.optInt("maxHistory",8).coerceIn(0,100))) {
+            messages.put(JSONObject().put("role",row.optString("role")).put("content",row.optString("text")))
+        }
+        messages.put(JSONObject().put("role","user").put("content",text))
+        effect(text)
+        append(key,"user",text)
+        val fallback = content.getJSONArray("fallback")
+        if (!cfg.optBoolean("enabled",true) || cfg.optString("apiKey").isBlank()) {
+            val reply = fallback.getString(Random.nextInt(fallback.length()))
+            append(key,"assistant",reply)
+            game.onMessage?.invoke(reply)
+            renderAgain()
+            return
+        }
+        pending = true
+        streaming = ""
+        renderAgain()
+        val request = JSONObject(cfg.toString())
+        worker.execute {
+            val result = runCatching {
+                val context = knowledge(text)
+                val prompt = if (context.isEmpty()) system else system + "\n【知识库参考】\n" + context
+                val history = JSONArray().put(JSONObject().put("role","system").put("content",prompt))
+                messages.rows().forEach { history.put(it) }
+                requestStream(request,history)
+            }
+            activity.runOnUiThread {
+                if (closed) return@runOnUiThread
+                pending = false
+                result.onSuccess { reply ->
+                    append(key,"assistant",reply)
+                    if (activeRequestProfile == game.activeProfile) {
+                        game.onMessage?.invoke(reply)
+                        saveRequestedFile(text,reply)
+                    }
+                }.onFailure { activity.toast("回复失败 · " + it.message.orEmpty()) }
+                renderAgain()
+            }
+        }
+    }
+    private fun saveRequestedFile(text: String, answer: String) {
+        val pattern = Regex("""(?:保存|写成|写到|创建)[^\n]{0,20}?([\w\p{IsHan}][\w\p{IsHan}.-]*\.(?:md|txt|py|js|ts|html|css|cpp|c|java|json))""")
+        val name = pattern.find(text)?.groupValues?.get(1) ?: return
+        runCatching { File(File(game.home,"workspace").apply { mkdirs() },name).writeText(answer) }
+            .onSuccess { activity.toast("已保存到工作区 · $name") }
+            .onFailure { activity.toast("写入工作区失败") }
+    }
+    private fun requestStream(cfg: JSONObject, history: JSONArray): String {
+        val url = URL(cfg.optString("baseUrl","https://api.deepseek.com").trimEnd('/') + "/chat/completions")
+        val http = url.openConnection() as HttpURLConnection
+        connection = http
+        try {
+            http.connectTimeout = 15_000
+            http.readTimeout = 45_000
+            http.requestMethod = "POST"
+            http.doOutput = true
+            http.instanceFollowRedirects = false
+            http.setRequestProperty("Content-Type","application/json")
+            http.setRequestProperty("Authorization","Bearer " + cfg.getString("apiKey"))
+            val body = JSONObject().put("model",cfg.optString("model","deepseek-chat")).put("messages",history)
+                .put("temperature",cfg.optDouble("temperature",0.9)).put("stream",true)
+            http.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            if (http.responseCode !in 200..299) error("HTTP ${http.responseCode}")
+            val output = StringBuilder()
+            http.inputStream.bufferedReader().use { reader ->
+                if (http.contentType.orEmpty().contains("application/json")) {
+                    output.append(JSONObject(reader.readText()).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content"))
+                } else {
+                    while (!closed) {
+                        val line = reader.readLine() ?: break
+                        if (!line.startsWith("data:")) continue
+                        val raw = line.substringAfter(':').trim()
+                        if (raw == "[DONE]") break
+                        val delta = JSONObject(raw).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")?.optString("content").orEmpty()
+                        if (delta.isEmpty() || delta == "null") continue
+                        output.append(delta)
+                        activity.runOnUiThread {
+                            if (!pending || closed || activeRequestProfile != game.activeProfile) return@runOnUiThread
+                            streaming += delta
+                            val lines = transcript ?: return@runOnUiThread
+                            (lines.getChildAt(lines.childCount - 1) as? TextView)?.text = streaming
+                        }
+                    }
+                }
+            }
+            return output.toString().ifBlank { error("没有收到回复") }
+        } finally { http.disconnect(); connection = null }
+    }
+    fun close() { closed = true; connection?.disconnect(); worker.shutdownNow() }
+}

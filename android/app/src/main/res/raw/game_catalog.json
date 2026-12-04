@@ -1,0 +1,3714 @@
+{
+  "items": [
+    {
+      "id": "bread",
+      "icon": "🍞",
+      "name": "葡萄糖晶体",
+      "category": "meal",
+      "price": 8,
+      "desc": "C₆H₁₂O₆，最基础的能量来源",
+      "effects": {
+        "satiety": 25
+      },
+      "descNormal": "松软的吐司，配热牛奶刚好",
+      "nameNormal": "面包"
+    },
+    {
+      "id": "riceball",
+      "icon": "🍙",
+      "name": "淀粉颗粒",
+      "category": "meal",
+      "price": 12,
+      "desc": "(C₆H₁₀O₅)ₙ，两口一个",
+      "effects": {
+        "satiety": 40
+      },
+      "descNormal": "捏得圆圆的白米饭团，里面有一点梅干",
+      "nameNormal": "饭团"
+    },
+    {
+      "id": "bento",
+      "icon": "🍱",
+      "name": "标准营养膏",
+      "category": "meal",
+      "price": 25,
+      "desc": "含微量元素，配方保密的",
+      "effects": {
+        "satiety": 60,
+        "mood": 8
+      },
+      "descNormal": "营养均衡的便当，热一热再吃",
+      "nameNormal": "便当"
+    },
+    {
+      "id": "noodle",
+      "icon": "🍜",
+      "name": "速食培养基",
+      "category": "meal",
+      "price": 15,
+      "desc": "香是香，成分表别看",
+      "effects": {
+        "satiety": 35,
+        "mood": -3
+      },
+      "descNormal": "三分钟就能吃，汤要喝完",
+      "nameNormal": "泡面"
+    },
+    {
+      "id": "cake",
+      "icon": "🍰",
+      "name": "蔗糖结晶",
+      "category": "meal",
+      "price": 40,
+      "desc": "C₁₂H₂₂O₁₁，甜的东西最好了",
+      "effects": {
+        "satiety": 30,
+        "mood": 38
+      },
+      "liked": true,
+      "descNormal": "甜的，咬一口就开心",
+      "nameNormal": "蛋糕"
+    },
+    {
+      "id": "chicken",
+      "icon": "🍗",
+      "name": "蛋白水解液",
+      "category": "meal",
+      "price": 45,
+      "desc": "氨基酸全谱，快乐源泉",
+      "effects": {
+        "satiety": 50,
+        "mood": 23
+      },
+      "descNormal": "热量炸弹，但真的太香了",
+      "nameNormal": "炸鸡"
+    },
+    {
+      "id": "soda",
+      "icon": "🥤",
+      "name": "小苏打（NaHCO₃）",
+      "category": "meal",
+      "price": 10,
+      "desc": "蒸馒头用的，也能中和胃酸",
+      "effects": {
+        "satiety": 15,
+        "mood": 8
+      },
+      "descNormal": "苏打饼干，有点咸，掉渣",
+      "nameNormal": "苏打饼干"
+    },
+    {
+      "id": "chalcanthite",
+      "icon": "💎",
+      "name": "胆矾晶体",
+      "category": "meal",
+      "price": 30,
+      "desc": "CuSO₄·5H₂O，蓝得很漂亮，但不能吃",
+      "effects": {
+        "satiety": 20,
+        "mood": 15
+      },
+      "descNormal": "Q 弹的蓝莓味果冻",
+      "nameNormal": "蓝莓果冻"
+    },
+    {
+      "id": "salt",
+      "icon": "🧂",
+      "name": "食盐（NaCl）",
+      "category": "meal",
+      "price": 5,
+      "desc": "和小氯一起形成的离子化合物",
+      "effects": {
+        "satiety": 10,
+        "mood": 3
+      },
+      "descNormal": "海盐饼干，咸香脆",
+      "nameNormal": "海盐饼干"
+    },
+    {
+      "id": "oil",
+      "icon": "🛢️",
+      "name": "石蜡油",
+      "category": "drink",
+      "price": 6,
+      "desc": "日常保养，必须喝",
+      "effects": {
+        "paraffin": 30
+      },
+      "liked": true,
+      "descNormal": "每天必备的营养饮料，喝了才有精神",
+      "nameNormal": "营养饮料"
+    },
+    {
+      "id": "oil_plus",
+      "icon": "⚗️",
+      "name": "高纯石蜡油",
+      "category": "drink",
+      "price": 18,
+      "desc": "色谱级，一瓶顶两瓶",
+      "effects": {
+        "paraffin": 60,
+        "oxidation": -5
+      },
+      "descNormal": "效果更好的那一款，价格也贵",
+      "nameNormal": "高能饮料"
+    },
+    {
+      "id": "saline",
+      "icon": "🧴",
+      "name": "生理盐水",
+      "category": "drink",
+      "price": 12,
+      "desc": "0.9% NaCl，补电子",
+      "effects": {
+        "electron": 30
+      },
+      "descNormal": "运动后补充水分和电解质",
+      "nameNormal": "运动饮料"
+    },
+    {
+      "id": "coffee",
+      "icon": "☕",
+      "name": "咖啡因溶液",
+      "category": "drink",
+      "price": 15,
+      "desc": "提神，但有点苦",
+      "effects": {
+        "electron": 45,
+        "mood": -5
+      },
+      "descNormal": "苦，但提神",
+      "nameNormal": "咖啡"
+    },
+    {
+      "id": "milktea",
+      "icon": "🧋",
+      "name": "乳浊液（三分糖）",
+      "category": "drink",
+      "price": 22,
+      "desc": "稳定分散体系",
+      "effects": {
+        "electron": 23,
+        "mood": 18
+      },
+      "liked": true,
+      "descNormal": "三分糖，珍珠加倍",
+      "nameNormal": "奶茶"
+    },
+    {
+      "id": "sodapop",
+      "icon": "🥤",
+      "name": "小苏打汽水",
+      "category": "drink",
+      "price": 14,
+      "desc": "NaHCO₃ + 柠檬酸，冒泡",
+      "effects": {
+        "electron": 15,
+        "mood": 12
+      },
+      "liked": true,
+      "descNormal": "咕嘟咕嘟，喝着很爽",
+      "nameNormal": "气泡水"
+    },
+    {
+      "id": "fakeacid",
+      "icon": "🧊",
+      "name": "冰镇「浓硝酸」",
+      "category": "drink",
+      "price": 25,
+      "desc": "吓死我了，是柠檬水",
+      "effects": {
+        "mood": 30,
+        "electron": 15
+      },
+      "descNormal": "冰镇的柠檬水，酸得过瘾",
+      "nameNormal": "柠檬水"
+    },
+    {
+      "id": "alcohol",
+      "icon": "🍶",
+      "name": "75% 乙醇",
+      "category": "drink",
+      "price": 20,
+      "desc": "消毒用的，别真的喝",
+      "effects": {
+        "electron": 12,
+        "oxidation": -8
+      },
+      "descNormal": "据说喝了能精神一整天",
+      "nameNormal": "能量水"
+    },
+    {
+      "id": "sandpaper",
+      "icon": "🧽",
+      "name": "抛光砂纸",
+      "category": "drug",
+      "price": 6,
+      "desc": "1200 目，擦掉氧化层",
+      "effects": {
+        "oxidation": -25
+      },
+      "descNormal": "擦干净用的湿巾",
+      "nameNormal": "湿巾"
+    },
+    {
+      "id": "vitc",
+      "icon": "💊",
+      "name": "抗坏血酸片",
+      "category": "drug",
+      "price": 14,
+      "desc": "还原剂，聊胜于无",
+      "effects": {
+        "mood": 5,
+        "electron": 8
+      },
+      "descNormal": "每日一片，补充维生素",
+      "nameNormal": "维生素片"
+    },
+    {
+      "id": "ultrasonic",
+      "icon": "🫧",
+      "name": "超声波清洗",
+      "category": "drug",
+      "price": 60,
+      "desc": "洗一次，焕然一新",
+      "effects": {
+        "oxidation": -50,
+        "mood": 30
+      },
+      "descNormal": "泡个泡泡浴放松一下",
+      "nameNormal": "泡泡浴"
+    },
+    {
+      "id": "filter",
+      "icon": "📄",
+      "name": "滤纸",
+      "category": "drug",
+      "price": 5,
+      "desc": "一贴二低三靠",
+      "effects": {
+        "oxidation": -5
+      },
+      "descNormal": "抽一张擦擦嘴",
+      "nameNormal": "纸巾"
+    },
+    {
+      "id": "cuso4",
+      "icon": "🔷",
+      "name": "无水硫酸铜",
+      "category": "drug",
+      "price": 18,
+      "desc": "白色，遇水变蓝——检测心情",
+      "effects": {
+        "mood": 8,
+        "bond": 2
+      },
+      "descNormal": "摆着好看的小水晶球",
+      "nameNormal": "蓝色水晶球"
+    },
+    {
+      "id": "litmus",
+      "icon": "🔖",
+      "name": "石蕊试纸",
+      "category": "drug",
+      "price": 8,
+      "desc": "红酸蓝碱",
+      "effects": {
+        "mood": 5,
+        "bond": 1
+      },
+      "descNormal": "记东西用的彩色便签",
+      "nameNormal": "便签纸"
+    },
+    {
+      "id": "tube",
+      "icon": "🧪",
+      "name": "试管",
+      "category": "gear",
+      "price": 12,
+      "desc": "最基础的反应容器",
+      "effects": {
+        "mood": 6,
+        "bond": 2
+      },
+      "descNormal": "装着彩色液体的小试管",
+      "nameNormal": "玩具试管"
+    },
+    {
+      "id": "beaker",
+      "icon": "🥛",
+      "name": "烧杯（250 mL）",
+      "category": "gear",
+      "price": 28,
+      "desc": "配溶液必备",
+      "effects": {
+        "mood": 8,
+        "bond": 3
+      },
+      "descNormal": "每天喝水用的杯子",
+      "nameNormal": "水杯"
+    },
+    {
+      "id": "flask",
+      "icon": "🏺",
+      "name": "锥形瓶",
+      "category": "gear",
+      "price": 35,
+      "desc": "滴定的时候晃起来很优雅",
+      "effects": {
+        "mood": 8,
+        "bond": 3
+      },
+      "descNormal": "玻璃做的，插花刚好",
+      "nameNormal": "漂亮瓶子"
+    },
+    {
+      "id": "cylinder",
+      "icon": "📏",
+      "name": "量筒（100 mL）",
+      "category": "gear",
+      "price": 30,
+      "desc": "读数平视凹液面",
+      "effects": {
+        "mood": 6,
+        "bond": 3
+      },
+      "descNormal": "量东西用的量杯",
+      "nameNormal": "量杯"
+    },
+    {
+      "id": "lamp",
+      "icon": "🔥",
+      "name": "酒精灯",
+      "category": "gear",
+      "price": 22,
+      "desc": "用灯帽盖，不可以吹",
+      "effects": {
+        "mood": 8,
+        "bond": 2
+      },
+      "descNormal": "暖光小台灯，晚上看书用",
+      "nameNormal": "小台灯"
+    },
+    {
+      "id": "stand",
+      "icon": "🗄️",
+      "name": "铁架台",
+      "category": "gear",
+      "price": 65,
+      "desc": "实验室的骨架",
+      "effects": {
+        "mood": 9,
+        "bond": 4
+      },
+      "descNormal": "放小玩意儿的架子",
+      "nameNormal": "置物架"
+    },
+    {
+      "id": "condenser",
+      "icon": "🌀",
+      "name": "冷凝管",
+      "category": "gear",
+      "price": 80,
+      "desc": "下进上出，别接反了",
+      "effects": {
+        "mood": 12,
+        "bond": 5
+      },
+      "descNormal": "喝饮料用的吸管",
+      "nameNormal": "吸管"
+    },
+    {
+      "id": "crucible",
+      "icon": "🥣",
+      "name": "坩埚",
+      "category": "gear",
+      "price": 45,
+      "desc": "耐高温，配坩埚钳",
+      "effects": {
+        "mood": 9,
+        "bond": 3
+      },
+      "descNormal": "装小零食的小碗",
+      "nameNormal": "小碗"
+    },
+    {
+      "id": "funnel",
+      "icon": "⏳",
+      "name": "分液漏斗",
+      "category": "gear",
+      "price": 55,
+      "desc": "下层从下口放，上层从上口倒",
+      "effects": {
+        "mood": 9,
+        "bond": 4
+      },
+      "descNormal": "倒水不会洒的漏斗玩具",
+      "nameNormal": "漏斗玩具"
+    },
+    {
+      "id": "book1",
+      "icon": "📗",
+      "name": "人教版九年级上册",
+      "category": "book",
+      "price": 30,
+      "desc": "物质构成、化学方程式、碳与燃烧",
+      "effects": {},
+      "exp": 40,
+      "descNormal": "图画很多，适合闲翻",
+      "nameNormal": "图画书"
+    },
+    {
+      "id": "book2",
+      "icon": "📘",
+      "name": "高中必修第一册",
+      "category": "book",
+      "price": 50,
+      "desc": "离子反应、氧化还原、钠铝铁铜",
+      "effects": {},
+      "exp": 80,
+      "descNormal": "一个个短故事，读到停不下来",
+      "nameNormal": "故事书"
+    },
+    {
+      "id": "book3",
+      "icon": "📙",
+      "name": "选择性必修1·化学反应原理",
+      "category": "book",
+      "price": 70,
+      "desc": "电化学、速率与平衡",
+      "effects": {},
+      "exp": 120,
+      "descNormal": "什么都能查到",
+      "nameNormal": "百科全书"
+    },
+    {
+      "id": "book4",
+      "icon": "📕",
+      "name": "选择性必修3·有机化学基础",
+      "category": "book",
+      "price": 75,
+      "desc": "烃、卤代烃、醇醛酸酯",
+      "effects": {},
+      "exp": 130,
+      "descNormal": "跟着主角去冒险",
+      "nameNormal": "冒险书"
+    },
+    {
+      "id": "book5",
+      "icon": "📚",
+      "name": "基础有机化学（邢大本）",
+      "category": "book",
+      "price": 120,
+      "desc": "厚得能当砝码，但真的管用",
+      "effects": {},
+      "exp": 200,
+      "descNormal": "很厚很重，但真的有用",
+      "nameNormal": "大字典"
+    },
+    {
+      "id": "book6",
+      "icon": "📖",
+      "name": "无机化学（武大版）",
+      "category": "book",
+      "price": 100,
+      "desc": "元素化学的通行证",
+      "effects": {},
+      "exp": 160,
+      "descNormal": "公式和例题都在里面",
+      "nameNormal": "数学书"
+    },
+    {
+      "id": "book7",
+      "icon": "🧠",
+      "name": "化学竞赛教程",
+      "category": "book",
+      "price": 150,
+      "desc": "做一套，少活十年",
+      "effects": {},
+      "exp": 260,
+      "descNormal": "越做越上头的谜题书",
+      "nameNormal": "谜题书"
+    },
+    {
+      "id": "notebook",
+      "icon": "📓",
+      "name": "实验记录本",
+      "category": "gift",
+      "price": 40,
+      "desc": "她喜欢在上面画画",
+      "effects": {
+        "mood": 15,
+        "bond": 3
+      },
+      "descNormal": "记录每天的小事",
+      "nameNormal": "笔记本"
+    },
+    {
+      "id": "bookmark",
+      "icon": "🍂",
+      "name": "叶脉书签",
+      "category": "gift",
+      "price": 35,
+      "desc": "NaOH 煮出来的，别碰手",
+      "effects": {
+        "mood": 12,
+        "bond": 3
+      },
+      "descNormal": "叶子做的书签，压在书里",
+      "nameNormal": "书签"
+    },
+    {
+      "id": "cucrystal",
+      "icon": "🟦",
+      "name": "硫酸铜晶体（养的）",
+      "category": "gift",
+      "price": 60,
+      "desc": "蓝色，三天才长这么大",
+      "effects": {
+        "mood": 18,
+        "bond": 4
+      },
+      "descNormal": "蓝色的小水晶摆件",
+      "nameNormal": "水晶摆件"
+    },
+    {
+      "id": "chlorine",
+      "icon": "🧴",
+      "name": "玻封管（Cl₂）",
+      "category": "gift",
+      "price": 80,
+      "desc": "离子键纪念品",
+      "effects": {
+        "mood": 23,
+        "bond": 5
+      },
+      "descNormal": "通透的玻璃小瓶",
+      "nameNormal": "玻璃瓶"
+    },
+    {
+      "id": "cobaltglass",
+      "icon": "🟪",
+      "name": "蓝色钴玻璃",
+      "category": "gift",
+      "price": 90,
+      "desc": "滤掉钠的黄光，才看得见钾的紫",
+      "effects": {
+        "mood": 18,
+        "bond": 6
+      },
+      "descNormal": "阳光下会闪的蓝色玻璃球",
+      "nameNormal": "蓝色玻璃球"
+    },
+    {
+      "id": "benzene",
+      "icon": "💠",
+      "name": "六边形发夹",
+      "category": "gift",
+      "price": 65,
+      "desc": "苯环形状，小碳同款",
+      "effects": {
+        "mood": 14,
+        "bond": 4
+      },
+      "descNormal": "六边形的发夹，很衬她",
+      "nameNormal": "发夹"
+    },
+    {
+      "id": "copperwire",
+      "icon": "🧵",
+      "name": "铜导线",
+      "category": "gift",
+      "price": 30,
+      "desc": "导电导热之王",
+      "effects": {
+        "mood": 9,
+        "bond": 3
+      },
+      "descNormal": "手编的铜丝小环",
+      "nameNormal": "铜丝手环"
+    },
+    {
+      "id": "pencil",
+      "icon": "✏️",
+      "name": "铅笔（石墨）",
+      "category": "gift",
+      "price": 15,
+      "desc": "小铅的日常",
+      "effects": {
+        "mood": 8,
+        "bond": 2
+      },
+      "descNormal": "2B 铅笔，写字画画都行",
+      "nameNormal": "铅笔"
+    },
+    {
+      "id": "note",
+      "icon": "📝",
+      "name": "老师的批注",
+      "category": "gift",
+      "price": 50,
+      "desc": "「此处配平有误」",
+      "effects": {
+        "mood": 11,
+        "bond": 4
+      },
+      "descNormal": "「这次做得很好」",
+      "nameNormal": "表扬信"
+    },
+    {
+      "id": "flamepin",
+      "icon": "🎇",
+      "name": "焰色反应标本",
+      "category": "gift",
+      "price": 120,
+      "desc": "钠的黄色焰，装在小瓶里",
+      "effects": {
+        "mood": 30,
+        "bond": 8
+      },
+      "descNormal": "橙色的小挂件，挂在包上",
+      "nameNormal": "火焰挂件"
+    }
+  ],
+  "jobs": [
+    {
+      "id": "wash",
+      "icon": "🧪",
+      "name": "洗试管",
+      "kind": "work",
+      "minutes": 10,
+      "coin": 45,
+      "exp": 10,
+      "electron": 8,
+      "satiety": 4,
+      "mood": 0,
+      "level": 1,
+      "desc": "把试管刷到能挂住水珠，是基本功。",
+      "descNormal": "把碗洗到能照出人影",
+      "nameNormal": "洗碗"
+    },
+    {
+      "id": "label",
+      "icon": "🏷️",
+      "name": "贴标签",
+      "kind": "work",
+      "minutes": 10,
+      "coin": 55,
+      "exp": 12,
+      "electron": 8,
+      "satiety": 4,
+      "mood": 0,
+      "level": 3,
+      "desc": "试剂瓶标签贴歪了就重贴。",
+      "descNormal": "给东西贴上标签，方便找",
+      "nameNormal": "贴便签"
+    },
+    {
+      "id": "tidy",
+      "icon": "🗄️",
+      "name": "整理试剂柜",
+      "kind": "work",
+      "minutes": 20,
+      "coin": 110,
+      "exp": 22,
+      "electron": 14,
+      "satiety": 7,
+      "mood": 0,
+      "level": 6,
+      "desc": "按酸性、碱性、氧化剂分开摆。",
+      "descNormal": "把柜子收拾整齐",
+      "nameNormal": "整理书桌"
+    },
+    {
+      "id": "duty",
+      "icon": "🧹",
+      "name": "实验室值日",
+      "kind": "work",
+      "minutes": 25,
+      "coin": 160,
+      "exp": 30,
+      "electron": 18,
+      "satiety": 9,
+      "mood": -2,
+      "level": 10,
+      "desc": "擦台面、倒废液桶、检查水龙头。",
+      "descNormal": "打扫房间",
+      "nameNormal": "打扫房间"
+    },
+    {
+      "id": "solution",
+      "icon": "⚗️",
+      "name": "配溶液（接单）",
+      "kind": "work",
+      "minutes": 30,
+      "coin": 240,
+      "exp": 44,
+      "electron": 22,
+      "satiety": 11,
+      "mood": 0,
+      "level": 15,
+      "desc": "按单子配浓度，误差要小于 0.1。",
+      "descNormal": "照着单子调饮料",
+      "nameNormal": "配饮料"
+    },
+    {
+      "id": "distill",
+      "icon": "💧",
+      "name": "蒸馏水代灌",
+      "kind": "work",
+      "minutes": 35,
+      "coin": 330,
+      "exp": 60,
+      "electron": 26,
+      "satiety": 13,
+      "mood": -2,
+      "level": 21,
+      "desc": "一桶一桶灌，手都酸了。",
+      "descNormal": "烧一壶开水",
+      "nameNormal": "烧开水"
+    },
+    {
+      "id": "waste",
+      "icon": "🪣",
+      "name": "收废液",
+      "kind": "work",
+      "minutes": 40,
+      "coin": 450,
+      "exp": 80,
+      "electron": 30,
+      "satiety": 15,
+      "mood": -4,
+      "level": 28,
+      "desc": "分类收集，别把强酸强碱混一起。",
+      "descNormal": "把垃圾都倒掉",
+      "nameNormal": "倒垃圾"
+    },
+    {
+      "id": "soda",
+      "icon": "🥤",
+      "name": "自制汽水摆摊",
+      "kind": "work",
+      "minutes": 45,
+      "coin": 600,
+      "exp": 105,
+      "electron": 34,
+      "satiety": 17,
+      "mood": 2,
+      "level": 36,
+      "desc": "NaHCO₃ 加柠檬酸，气泡很足。",
+      "descNormal": "摆个小摊卖汽水",
+      "nameNormal": "摆汽水摊"
+    },
+    {
+      "id": "salt",
+      "icon": "🧂",
+      "name": "粗盐提纯（代工）",
+      "kind": "work",
+      "minutes": 50,
+      "coin": 800,
+      "exp": 135,
+      "electron": 38,
+      "satiety": 19,
+      "mood": 0,
+      "level": 45,
+      "desc": "溶解、过滤、蒸发，一步都不能少。",
+      "descNormal": "做一道家常菜",
+      "nameNormal": "做菜"
+    },
+    {
+      "id": "oxygen",
+      "icon": "🫧",
+      "name": "制氧气卖",
+      "kind": "work",
+      "minutes": 55,
+      "coin": 1050,
+      "exp": 170,
+      "electron": 42,
+      "satiety": 21,
+      "mood": 0,
+      "level": 55,
+      "desc": "KMnO₄ 加热，收集满一瓶就换。",
+      "descNormal": "整理阳台上的花草",
+      "nameNormal": "整理阳台"
+    },
+    {
+      "id": "electro",
+      "icon": "⚡",
+      "name": "电解水",
+      "kind": "work",
+      "minutes": 60,
+      "coin": 1350,
+      "exp": 210,
+      "electron": 48,
+      "satiety": 24,
+      "mood": -2,
+      "level": 66,
+      "desc": "阴阳两极冒气泡，氢氧二比一。",
+      "descNormal": "修一下漏水的水管",
+      "nameNormal": "修水管"
+    },
+    {
+      "id": "drawing",
+      "icon": "✏️",
+      "name": "代画装置图",
+      "kind": "work",
+      "minutes": 65,
+      "coin": 1700,
+      "exp": 255,
+      "electron": 52,
+      "satiety": 26,
+      "mood": 0,
+      "level": 78,
+      "desc": "比例、标注、箭头，一个都不能错。",
+      "descNormal": "在纸上画点小涂鸦",
+      "nameNormal": "画涂鸦"
+    },
+    {
+      "id": "flame",
+      "icon": "🎇",
+      "name": "焰色反应接单",
+      "kind": "work",
+      "minutes": 70,
+      "coin": 2100,
+      "exp": 305,
+      "electron": 56,
+      "satiety": 28,
+      "mood": 0,
+      "level": 90,
+      "desc": "钠黄、钾紫（要隔着钴玻璃看）。",
+      "descNormal": "在街头表演个小节目",
+      "nameNormal": "街头卖艺"
+    },
+    {
+      "id": "crystal",
+      "icon": "💎",
+      "name": "养晶体（三天）",
+      "kind": "work",
+      "minutes": 80,
+      "coin": 2600,
+      "exp": 360,
+      "electron": 60,
+      "satiety": 32,
+      "mood": 4,
+      "level": 103,
+      "desc": "过饱和溶液慢慢长，得等三天。",
+      "descNormal": "养一盆多肉",
+      "nameNormal": "养多肉"
+    },
+    {
+      "id": "notes",
+      "icon": "📓",
+      "name": "抄笔记",
+      "kind": "study",
+      "minutes": 15,
+      "coin": 0,
+      "exp": 30,
+      "electron": 6,
+      "satiety": 3,
+      "mood": 0,
+      "level": 1,
+      "desc": "工整一点，自己也能看懂。",
+      "descNormal": "把课堂笔记整理一遍",
+      "nameNormal": "抄笔记"
+    },
+    {
+      "id": "table",
+      "icon": "📋",
+      "name": "背元素周期表",
+      "kind": "study",
+      "minutes": 15,
+      "coin": 0,
+      "exp": 40,
+      "electron": 6,
+      "satiety": 3,
+      "mood": 0,
+      "level": 3,
+      "desc": "前二十号，横着背竖着背。",
+      "descNormal": "背一会儿单词",
+      "nameNormal": "背单词"
+    },
+    {
+      "id": "valency",
+      "icon": "🔢",
+      "name": "背化合价",
+      "kind": "study",
+      "minutes": 20,
+      "coin": 0,
+      "exp": 60,
+      "electron": 8,
+      "satiety": 4,
+      "mood": 0,
+      "level": 6,
+      "desc": "口诀念顺了就不容易忘。",
+      "descNormal": "背几条常用公式",
+      "nameNormal": "背公式"
+    },
+    {
+      "id": "readbook",
+      "icon": "📖",
+      "name": "看教材",
+      "kind": "study",
+      "minutes": 25,
+      "coin": 0,
+      "exp": 90,
+      "electron": 10,
+      "satiety": 5,
+      "mood": 2,
+      "level": 10,
+      "desc": "把每一章的实验都读一遍。",
+      "descNormal": "看会儿书",
+      "nameNormal": "看书"
+    },
+    {
+      "id": "askteacher",
+      "icon": "🙋",
+      "name": "问老师题",
+      "kind": "study",
+      "minutes": 20,
+      "coin": 20,
+      "exp": 110,
+      "electron": 10,
+      "satiety": 4,
+      "mood": 3,
+      "level": 15,
+      "desc": "别怕问，问完要记住。",
+      "descNormal": "去请教一个问题",
+      "nameNormal": "请教老师"
+    },
+    {
+      "id": "ionic",
+      "icon": "✍️",
+      "name": "背离子方程式",
+      "kind": "study",
+      "minutes": 30,
+      "coin": 0,
+      "exp": 150,
+      "electron": 12,
+      "satiety": 6,
+      "mood": 0,
+      "level": 21,
+      "desc": "写、配平、标状态，一步不落。",
+      "descNormal": "写一篇小作文",
+      "nameNormal": "写作文"
+    },
+    {
+      "id": "drill",
+      "icon": "🧮",
+      "name": "刷计算题",
+      "kind": "study",
+      "minutes": 35,
+      "coin": 0,
+      "exp": 200,
+      "electron": 16,
+      "satiety": 8,
+      "mood": -4,
+      "level": 28,
+      "desc": "摩尔、浓度、产率，全都算一遍。",
+      "descNormal": "刷一页练习题",
+      "nameNormal": "刷题"
+    },
+    {
+      "id": "fix",
+      "icon": "📚",
+      "name": "整理错题本",
+      "kind": "study",
+      "minutes": 40,
+      "coin": 0,
+      "exp": 260,
+      "electron": 18,
+      "satiety": 9,
+      "mood": -2,
+      "level": 36,
+      "desc": "错一次没关系，错两次就罚抄。",
+      "descNormal": "把错题重新做一遍",
+      "nameNormal": "订正错题"
+    },
+    {
+      "id": "lab",
+      "icon": "🔬",
+      "name": "模拟实验操作",
+      "kind": "study",
+      "minutes": 45,
+      "coin": 0,
+      "exp": 330,
+      "electron": 20,
+      "satiety": 10,
+      "mood": 0,
+      "level": 45,
+      "desc": "按步骤走，注意安全。",
+      "descNormal": "做个小手工",
+      "nameNormal": "做手工"
+    },
+    {
+      "id": "xingda",
+      "icon": "📕",
+      "name": "啃邢大本",
+      "kind": "study",
+      "minutes": 60,
+      "coin": 0,
+      "exp": 460,
+      "electron": 28,
+      "satiety": 14,
+      "mood": -6,
+      "level": 55,
+      "desc": "厚厚的有机化学，一天十页。",
+      "descNormal": "读几页课外书",
+      "nameNormal": "读课外书"
+    },
+    {
+      "id": "contest",
+      "icon": "🏅",
+      "name": "冲竞赛集训",
+      "kind": "study",
+      "minutes": 75,
+      "coin": 0,
+      "exp": 640,
+      "electron": 36,
+      "satiety": 18,
+      "mood": -8,
+      "level": 66,
+      "desc": "一整套卷子，做完手抖。",
+      "descNormal": "刷一套难一点的题",
+      "nameNormal": "刷难题"
+    },
+    {
+      "id": "walk",
+      "icon": "🚶",
+      "name": "散步",
+      "kind": "play",
+      "minutes": 10,
+      "coin": 0,
+      "exp": 8,
+      "electron": 4,
+      "satiety": 3,
+      "mood": 12,
+      "level": 1,
+      "desc": "绕实验室走两圈，放松一下。",
+      "descNormal": "出门走两圈",
+      "nameNormal": "散步"
+    },
+    {
+      "id": "anime",
+      "icon": "📺",
+      "name": "看动画片",
+      "kind": "play",
+      "minutes": 20,
+      "coin": 0,
+      "exp": 12,
+      "electron": 6,
+      "satiety": 4,
+      "mood": 20,
+      "level": 2,
+      "desc": "泡一杯热饮，靠着椅子。",
+      "descNormal": "看一集动画",
+      "nameNormal": "看动画"
+    },
+    {
+      "id": "game",
+      "icon": "🎮",
+      "name": "玩小游戏",
+      "kind": "play",
+      "minutes": 25,
+      "coin": -10,
+      "exp": 15,
+      "electron": 8,
+      "satiety": 5,
+      "mood": 26,
+      "level": 4,
+      "desc": "打两把就收手……大概。",
+      "descNormal": "玩一会儿小游戏",
+      "nameNormal": "打游戏"
+    },
+    {
+      "id": "draw",
+      "icon": "🎨",
+      "name": "随手画画",
+      "kind": "play",
+      "minutes": 30,
+      "coin": 0,
+      "exp": 24,
+      "electron": 10,
+      "satiety": 6,
+      "mood": 34,
+      "level": 7,
+      "desc": "随手画点小东西。",
+      "descNormal": "随手画点东西",
+      "nameNormal": "画画"
+    }
+  ],
+  "labels": {
+    "chemistry": {
+      "satiety": "饱食度",
+      "paraffin": "石蜡油",
+      "electron": "电子数",
+      "mood": "心情",
+      "oxidation": "氧化度",
+      "bond": "好感度"
+    },
+    "normal": {
+      "satiety": "饱食",
+      "paraffin": "口渴",
+      "electron": "精力",
+      "mood": "心情",
+      "oxidation": "脏污度",
+      "bond": "好感度"
+    }
+  },
+  "categories": {
+    "chemistry": {
+      "meal": "固体试剂",
+      "drink": "液体试剂",
+      "drug": "纯化耗材",
+      "gear": "实验器材",
+      "book": "教材",
+      "gift": "纪念样本"
+    },
+    "normal": {
+      "meal": "食物",
+      "drink": "饮料",
+      "drug": "日用品",
+      "gear": "玩具",
+      "book": "书籍",
+      "gift": "礼物"
+    }
+  },
+  "stats": {
+    "satiety": {
+      "label": "饱食度",
+      "color": "#ffb84d",
+      "hint": "饿了会掉心情"
+    },
+    "paraffin": {
+      "label": "石蜡油",
+      "color": "#7fd4a0",
+      "hint": "缺了会加速氧化"
+    },
+    "electron": {
+      "label": "电子数",
+      "color": "#6aa8ff",
+      "hint": "低于 15 会变成 Na⁺ 眩晕态"
+    },
+    "mood": {
+      "label": "心情",
+      "color": "#ff8fb1",
+      "hint": "影响表情和台词"
+    },
+    "oxidation": {
+      "label": "氧化度",
+      "color": "#b06ad8",
+      "hint": "越高越暗，需要抛光"
+    },
+    "bond": {
+      "label": "好感度",
+      "color": "#ff7ad9",
+      "hint": "只涨不掉"
+    }
+  },
+  "config": {
+    "scale": 0.75,
+    "theme": "night",
+    "themeMode": "night",
+    "palette": "black",
+    "accent": "#ffd54a",
+    "eyeFollow": false,
+    "autoBuy": false,
+    "sleepAt": "23:30",
+    "wakeAt": "07:30",
+    "eventsEnabled": true,
+    "currentSkin": "xiaona",
+    "profile": "",
+    "flavorMode": "auto",
+    "tabIcons": {},
+    "lyricBg": "rgba(16,20,30,0.55)",
+    "lyricColor": "#ffffff",
+    "lyricOutline": "#000000",
+    "lyricSize": 20,
+    "cropTop": 0,
+    "cropBottom": 0,
+    "cropLeft": 0,
+    "cropRight": 0,
+    "topmost": true,
+    "clickThrough": false,
+    "autoStart": false,
+    "edgeSnap": true,
+    "autoHideFullscreen": true
+  },
+  "save": {
+    "version": 2,
+    "name": "小钠",
+    "createdAt": 0,
+    "lastTick": 0,
+    "stats": {
+      "satiety": 80,
+      "paraffin": 75,
+      "electron": 82,
+      "mood": 78,
+      "oxidation": 12,
+      "bond": 10
+    },
+    "money": 60,
+    "exp": 0,
+    "job": null,
+    "sleeping": false,
+    "dailyGiftDay": "",
+    "accidentForgiven": false,
+    "inventory": {
+      "riceball": 2,
+      "oil": 2
+    },
+    "cooldowns": {},
+    "jobsDone": 0,
+    "counters": {},
+    "playtimeMs": 0,
+    "birthday": "",
+    "birthdaySetAt": 0,
+    "achievements": {},
+    "log": []
+  },
+  "achievements": [
+    {
+      "id": "first_job",
+      "title": "第一次打工",
+      "desc": "完成 1 次任务",
+      "icon": "🧪"
+    },
+    {
+      "id": "job10",
+      "title": "熟练工",
+      "desc": "完成 10 次任务",
+      "icon": "⚗️"
+    },
+    {
+      "id": "job50",
+      "title": "实验狂人",
+      "desc": "完成 50 次任务",
+      "icon": "🔬"
+    },
+    {
+      "id": "job150",
+      "title": "苦力",
+      "desc": "完成 150 次任务",
+      "icon": "💪"
+    },
+    {
+      "id": "job400",
+      "title": "实验室钉子户",
+      "desc": "完成 400 次任务",
+      "icon": "🧫"
+    },
+    {
+      "id": "money1k",
+      "title": "小赚一笔",
+      "desc": "经费达到 1000",
+      "icon": "💰"
+    },
+    {
+      "id": "money5k",
+      "title": "家财万贯",
+      "desc": "经费达到 5000",
+      "icon": "💎"
+    },
+    {
+      "id": "money20k",
+      "title": "十万元户",
+      "desc": "经费达到 20000",
+      "icon": "🏦"
+    },
+    {
+      "id": "lv5",
+      "title": "入轨",
+      "desc": "等级达到 5",
+      "icon": "🌟"
+    },
+    {
+      "id": "lv10",
+      "title": "十级选手",
+      "desc": "等级达到 10",
+      "icon": "✨"
+    },
+    {
+      "id": "lv20",
+      "title": "渐入佳境",
+      "desc": "等级达到 20",
+      "icon": "🌱"
+    },
+    {
+      "id": "lv40",
+      "title": "资深",
+      "desc": "等级达到 40",
+      "icon": "🌳"
+    },
+    {
+      "id": "lv60",
+      "title": "大人物",
+      "desc": "等级达到 60",
+      "icon": "👑"
+    },
+    {
+      "id": "lv100",
+      "title": "满级（某种意义上）",
+      "desc": "等级达到 100",
+      "icon": "🏆"
+    },
+    {
+      "id": "bond50",
+      "title": "关系不错",
+      "desc": "好感度达到 50",
+      "icon": "🫶"
+    },
+    {
+      "id": "bond100",
+      "title": "很亲近",
+      "desc": "好感度达到 100",
+      "icon": "💞"
+    },
+    {
+      "id": "bond200",
+      "title": "才没有很喜欢呢",
+      "desc": "好感度达到 200",
+      "icon": "💖"
+    },
+    {
+      "id": "bond400",
+      "title": "阿姨洗铁路",
+      "desc": "好感度达到 400",
+      "icon": "💗"
+    },
+    {
+      "id": "use10",
+      "title": "会照顾人",
+      "desc": "累计使用物品 10 次",
+      "icon": "🧃"
+    },
+    {
+      "id": "use50",
+      "title": "投喂狂",
+      "desc": "累计使用物品 50 次",
+      "icon": "🍱"
+    },
+    {
+      "id": "use150",
+      "title": "人形投喂机",
+      "desc": "累计使用物品 150 次",
+      "icon": "🍰"
+    },
+    {
+      "id": "buy10",
+      "title": "开始消费",
+      "desc": "累计购买 10 次",
+      "icon": "🛒"
+    },
+    {
+      "id": "buy50",
+      "title": "买买买",
+      "desc": "累计购买 50 次",
+      "icon": "🛍️"
+    },
+    {
+      "id": "buy200",
+      "title": "购物达人",
+      "desc": "累计购买 200 次",
+      "icon": "🏬"
+    },
+    {
+      "id": "work20",
+      "title": "打工魂",
+      "desc": "累计工作 20 次",
+      "icon": "🧰"
+    },
+    {
+      "id": "work100",
+      "title": "老板逼的",
+      "desc": "累计工作 100 次",
+      "icon": "🏭"
+    },
+    {
+      "id": "study20",
+      "title": "你居然真的在学习",
+      "desc": "累计学习 20 次",
+      "icon": "📚"
+    },
+    {
+      "id": "study100",
+      "title": "卷王",
+      "desc": "累计学习 100 次",
+      "icon": "📖"
+    },
+    {
+      "id": "play20",
+      "title": "摸鱼专家",
+      "desc": "累计玩耍 20 次",
+      "icon": "🎮"
+    },
+    {
+      "id": "play100",
+      "title": "摸鱼宗师",
+      "desc": "累计玩耍 100 次",
+      "icon": "🎲"
+    },
+    {
+      "id": "hour1",
+      "title": "一小时了",
+      "desc": "陪她在线 1 小时",
+      "icon": "⏰"
+    },
+    {
+      "id": "hour10",
+      "title": "半天过去了",
+      "desc": "陪她在线 10 小时",
+      "icon": "🌗"
+    },
+    {
+      "id": "hour50",
+      "title": "一起很久了",
+      "desc": "陪她在线 50 小时",
+      "icon": "🌙"
+    },
+    {
+      "id": "hour200",
+      "title": "养猪能手",
+      "desc": "陪她在线 200 小时",
+      "icon": "🐷"
+    },
+    {
+      "id": "oil20",
+      "title": "石蜡油爱好者",
+      "desc": "累计使用石蜡油 20 次",
+      "icon": "🛢️"
+    },
+    {
+      "id": "book10",
+      "title": "书虫",
+      "desc": "累计看书（教材类）10 次",
+      "icon": "📗"
+    },
+    {
+      "id": "gift5",
+      "title": "有礼物真方便是吗",
+      "desc": "累计送礼物 5 次",
+      "icon": "🎁"
+    },
+    {
+      "id": "photo5",
+      "title": "摄影师",
+      "desc": "拍下 5 张照片",
+      "icon": "📷"
+    },
+    {
+      "id": "birthday_set",
+      "title": "记住你的生日",
+      "desc": "设置主人生日",
+      "icon": "🎂"
+    }
+  ],
+  "elements": [
+    {
+      "z": 1,
+      "symbol": "H",
+      "config": "1s1",
+      "configSuper": "1s¹",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "氢",
+      "pos": [
+        1,
+        1
+      ],
+      "flavor": "最轻的那个，永远在往外跑，和谁都能凑一对。",
+      "category": "nonmetal",
+      "zone": "s"
+    },
+    {
+      "z": 2,
+      "symbol": "He",
+      "config": "1s2",
+      "configSuper": "1s²",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "氦",
+      "pos": [
+        1,
+        18
+      ],
+      "flavor": "高冷孤僻：电子层满了，谁也进不来。",
+      "category": "noble",
+      "zone": "s"
+    },
+    {
+      "z": 3,
+      "symbol": "Li",
+      "config": "[He]2s1",
+      "configSuper": "[He]2s¹",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "锂",
+      "pos": [
+        2,
+        1
+      ],
+      "flavor": "脾气比钠更急，见水就炸；装在电池里时倒很安分。",
+      "category": "alkali",
+      "zone": "s"
+    },
+    {
+      "z": 4,
+      "symbol": "Be",
+      "config": "[He]2s2",
+      "configSuper": "[He]2s²",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "铍",
+      "pos": [
+        2,
+        2
+      ],
+      "flavor": "又轻又硬，还带点甜味——但千万别尝，有毒。",
+      "category": "alkaline",
+      "zone": "s"
+    },
+    {
+      "z": 5,
+      "symbol": "B",
+      "config": "[He]2s2 2p1",
+      "configSuper": "[He]2s² 2p¹",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "硼",
+      "pos": [
+        2,
+        13
+      ],
+      "flavor": "非金属里最像金属的，一泡硼砂水就黏糊糊。",
+      "category": "metalloid",
+      "zone": "p"
+    },
+    {
+      "z": 6,
+      "symbol": "C",
+      "config": "[He]2s2 2p2",
+      "configSuper": "[He]2s² 2p²",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "碳",
+      "pos": [
+        2,
+        14
+      ],
+      "flavor": "骨架担当，能长成钻石也能变成煤，全看心情。",
+      "category": "nonmetal",
+      "zone": "p"
+    },
+    {
+      "z": 7,
+      "symbol": "N",
+      "config": "[He]2s2 2p3",
+      "configSuper": "[He]2s² 2p³",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "氮",
+      "pos": [
+        2,
+        15
+      ],
+      "flavor": "空气里最沉默的大多数，三键一拉，谁都拉不动。",
+      "category": "nonmetal",
+      "zone": "p"
+    },
+    {
+      "z": 8,
+      "symbol": "O",
+      "config": "[He]2s2 2p4",
+      "configSuper": "[He]2s² 2p⁴",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "氧",
+      "pos": [
+        2,
+        16
+      ],
+      "flavor": "电负性第二，见谁都想去抢电子，和氟是病娇 CP。",
+      "category": "nonmetal",
+      "zone": "p"
+    },
+    {
+      "z": 9,
+      "symbol": "F",
+      "config": "[He]2s2 2p5",
+      "configSuper": "[He]2s² 2p⁵",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "氟",
+      "pos": [
+        2,
+        17
+      ],
+      "flavor": "小恶魔耳，食物链顶端；见什么咬什么，连玻璃都不放过。",
+      "category": "halogen",
+      "zone": "p"
+    },
+    {
+      "z": 10,
+      "symbol": "Ne",
+      "config": "[He]2s2 2p6",
+      "configSuper": "[He]2s² 2p⁶",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "氖",
+      "pos": [
+        2,
+        18
+      ],
+      "flavor": "霓虹灯里的漂亮颜色，社恐，但很会发光。",
+      "category": "noble",
+      "zone": "p"
+    },
+    {
+      "z": 11,
+      "symbol": "Na",
+      "config": "[Ne]3s1",
+      "configSuper": "[Ne]3s¹",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "钠",
+      "pos": [
+        3,
+        1
+      ],
+      "flavor": "主角本尊。怕水、泡石蜡油；切面银亮，遇空气就发暗。",
+      "category": "alkali",
+      "zone": "s"
+    },
+    {
+      "z": 12,
+      "symbol": "Mg",
+      "config": "[Ne]3s2",
+      "configSuper": "[Ne]3s²",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "镁",
+      "pos": [
+        3,
+        2
+      ],
+      "flavor": "燃烧的白光晃眼，摄影师的老朋友。",
+      "category": "alkaline",
+      "zone": "s"
+    },
+    {
+      "z": 13,
+      "symbol": "Al",
+      "config": "[Ne]3s2 3p1",
+      "configSuper": "[Ne]3s² 3p¹",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "铝",
+      "pos": [
+        3,
+        13
+      ],
+      "flavor": "两性金属，靠一层透明氧化膜活命；被酸碱扒了衣服就崩。",
+      "category": "postmetal",
+      "zone": "p"
+    },
+    {
+      "z": 14,
+      "symbol": "Si",
+      "config": "[Ne]3s2 3p2",
+      "configSuper": "[Ne]3s² 3p²",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "硅",
+      "pos": [
+        3,
+        14
+      ],
+      "flavor": "半导体大佬，脾气慢，热起来才肯导电。",
+      "category": "metalloid",
+      "zone": "p"
+    },
+    {
+      "z": 15,
+      "symbol": "P",
+      "config": "[Ne]3s2 3p3",
+      "configSuper": "[Ne]3s² 3p³",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "磷",
+      "pos": [
+        3,
+        15
+      ],
+      "flavor": "白磷见空气自燃，红磷稳重一点；火柴头里的暴脾气。",
+      "category": "nonmetal",
+      "zone": "p"
+    },
+    {
+      "z": 16,
+      "symbol": "S",
+      "config": "[Ne]3s2 3p4",
+      "configSuper": "[Ne]3s² 3p⁴",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "硫",
+      "pos": [
+        3,
+        16
+      ],
+      "flavor": "淡黄色，气味一言难尽；和氢抱得极紧，就是不松手。",
+      "category": "nonmetal",
+      "zone": "p"
+    },
+    {
+      "z": 17,
+      "symbol": "Cl",
+      "config": "[Ne]3s2 3p5",
+      "configSuper": "[Ne]3s² 3p⁵",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "氯",
+      "pos": [
+        3,
+        17
+      ],
+      "flavor": "狼耳，强氧化性，游泳池的味道；和钠是天生一对。",
+      "category": "halogen",
+      "zone": "p"
+    },
+    {
+      "z": 18,
+      "symbol": "Ar",
+      "config": "[Ne]3s2 3p6",
+      "configSuper": "[Ne]3s² 3p⁶",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "氩",
+      "pos": [
+        3,
+        18
+      ],
+      "flavor": "惰性气体里最勤快的，专门给灯泡当保护气。",
+      "category": "noble",
+      "zone": "p"
+    },
+    {
+      "z": 19,
+      "symbol": "K",
+      "config": "[Ar]4s1",
+      "configSuper": "[Ar]4s¹",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "钾",
+      "pos": [
+        4,
+        1
+      ],
+      "flavor": "比钠更疯，遇水就窜出紫色火苗。",
+      "category": "alkali",
+      "zone": "s"
+    },
+    {
+      "z": 20,
+      "symbol": "Ca",
+      "config": "[Ar]4s2",
+      "configSuper": "[Ar]4s²",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "钙",
+      "pos": [
+        4,
+        2
+      ],
+      "flavor": "骨头与贝壳的骨架，稳重的老大哥。",
+      "category": "alkaline",
+      "zone": "s"
+    },
+    {
+      "z": 21,
+      "symbol": "Sc",
+      "config": "[Ar]4s2 3d1",
+      "configSuper": "[Ar]4s² 3d¹",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "钪",
+      "pos": [
+        4,
+        3
+      ],
+      "flavor": "铝的好搭档，自己却安静得很。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 22,
+      "symbol": "Ti",
+      "config": "[Ar]4s2 3d2",
+      "configSuper": "[Ar]4s² 3d²",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "钛",
+      "pos": [
+        4,
+        4
+      ],
+      "flavor": "又轻又硬又亲生物，假牙、眼镜框都好用。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 23,
+      "symbol": "V",
+      "config": "[Ar]4s2 3d3",
+      "configSuper": "[Ar]4s² 3d³",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "钒",
+      "pos": [
+        4,
+        5
+      ],
+      "flavor": "化合物五颜六色，像一天换五套衣服。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 24,
+      "symbol": "Cr",
+      "config": "[Ar]3d5 4s1",
+      "configSuper": "[Ar]3d⁵ 4s¹",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "铬",
+      "pos": [
+        4,
+        6
+      ],
+      "flavor": "镀层亮得能照镜子；一旦变成六价，就是毒。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 25,
+      "symbol": "Mn",
+      "config": "[Ar]4s2 3d5",
+      "configSuper": "[Ar]4s² 3d⁵",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "锰",
+      "pos": [
+        4,
+        7
+      ],
+      "flavor": "钢铁的调味料；高锰酸钾是紫色的消毒狂魔。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 26,
+      "symbol": "Fe",
+      "config": "[Ar]4s2 3d6",
+      "configSuper": "[Ar]4s² 3d⁶",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "铁",
+      "pos": [
+        4,
+        8
+      ],
+      "flavor": "血红蛋白的核心，见氧生锈，见氰根直接锁死。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 27,
+      "symbol": "Co",
+      "config": "[Ar]4s2 3d7",
+      "configSuper": "[Ar]4s² 3d⁷",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "钴",
+      "pos": [
+        4,
+        9
+      ],
+      "flavor": "蓝颜料的老祖宗，电池里也很能打。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 28,
+      "symbol": "Ni",
+      "config": "[Ar]4s2 3d8",
+      "configSuper": "[Ar]4s² 3d⁸",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "镍",
+      "pos": [
+        4,
+        10
+      ],
+      "flavor": "合金万金油，不锈钢的骨架之一。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 29,
+      "symbol": "Cu",
+      "config": "[Ar]3d10 4s1",
+      "configSuper": "[Ar]3d¹⁰ 4s¹",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "铜",
+      "pos": [
+        4,
+        11
+      ],
+      "flavor": "紫红色的老好人，导线之王，见银就甘心当配角。",
+      "category": "transition",
+      "zone": "ds"
+    },
+    {
+      "z": 30,
+      "symbol": "Zn",
+      "config": "[Ar]4s2 3d10",
+      "configSuper": "[Ar]4s² 3d¹⁰",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "锌",
+      "pos": [
+        4,
+        12
+      ],
+      "flavor": "干电池的负极，镀锌能替铁挡刀。",
+      "category": "transition",
+      "zone": "ds"
+    },
+    {
+      "z": 31,
+      "symbol": "Ga",
+      "config": "[Ar]4s2 3d10 4p1",
+      "configSuper": "[Ar]4s² 3d¹⁰ 4p¹",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "镓",
+      "pos": [
+        4,
+        13
+      ],
+      "flavor": "熔点 29.8℃，手心就能焐化，恶作剧首选。",
+      "category": "postmetal",
+      "zone": "p"
+    },
+    {
+      "z": 32,
+      "symbol": "Ge",
+      "config": "[Ar]4s2 3d10 4p2",
+      "configSuper": "[Ar]4s² 3d¹⁰ 4p²",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "锗",
+      "pos": [
+        4,
+        14
+      ],
+      "flavor": "早期半导体，低调的开路者。",
+      "category": "metalloid",
+      "zone": "p"
+    },
+    {
+      "z": 33,
+      "symbol": "As",
+      "config": "[Ar]4s2 3d10 4p3",
+      "configSuper": "[Ar]4s² 3d¹⁰ 4p³",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "砷",
+      "pos": [
+        4,
+        15
+      ],
+      "flavor": "剧毒，古代宫廷的隐形杀手。",
+      "category": "metalloid",
+      "zone": "p"
+    },
+    {
+      "z": 34,
+      "symbol": "Se",
+      "config": "[Ar]4s2 3d10 4p4",
+      "configSuper": "[Ar]4s² 3d¹⁰ 4p⁴",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "硒",
+      "pos": [
+        4,
+        16
+      ],
+      "flavor": "微量必需，多了就掉头发。",
+      "category": "nonmetal",
+      "zone": "p"
+    },
+    {
+      "z": 35,
+      "symbol": "Br",
+      "config": "[Ar]4s2 3d10 4p5",
+      "configSuper": "[Ar]4s² 3d¹⁰ 4p⁵",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "溴",
+      "pos": [
+        4,
+        17
+      ],
+      "flavor": "常温唯一液态非金属，红棕色，气味凶得很。",
+      "category": "halogen",
+      "zone": "p"
+    },
+    {
+      "z": 36,
+      "symbol": "Kr",
+      "config": "[Ar]4s2 3d10 4p6",
+      "configSuper": "[Ar]4s² 3d¹⁰ 4p⁶",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "氪",
+      "pos": [
+        4,
+        18
+      ],
+      "flavor": "惰性气体，名字听着就像反派。",
+      "category": "noble",
+      "zone": "p"
+    },
+    {
+      "z": 37,
+      "symbol": "Rb",
+      "config": "[Kr]5s1",
+      "configSuper": "[Kr]5s¹",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "铷",
+      "pos": [
+        5,
+        1
+      ],
+      "flavor": "比钾还活泼，遇水能炸出水花。",
+      "category": "alkali",
+      "zone": "s"
+    },
+    {
+      "z": 38,
+      "symbol": "Sr",
+      "config": "[Kr]5s2",
+      "configSuper": "[Kr]5s²",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "锶",
+      "pos": [
+        5,
+        2
+      ],
+      "flavor": "焰色反应的红，节日烟花的常客。",
+      "category": "alkaline",
+      "zone": "s"
+    },
+    {
+      "z": 39,
+      "symbol": "Y",
+      "config": "[Kr]5s2 4d1",
+      "configSuper": "[Kr]5s² 4d¹",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "钇",
+      "pos": [
+        5,
+        3
+      ],
+      "flavor": "荧光粉的老朋友，电视屏幕背后的功臣。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 40,
+      "symbol": "Zr",
+      "config": "[Kr]5s2 4d2",
+      "configSuper": "[Kr]5s² 4d²",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "锆",
+      "pos": [
+        5,
+        4
+      ],
+      "flavor": "耐火陶瓷与核电站内衬，越热越稳。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 41,
+      "symbol": "Nb",
+      "config": "[Kr]4d4 5s1",
+      "configSuper": "[Kr]4d⁴ 5s¹",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "铌",
+      "pos": [
+        5,
+        5
+      ],
+      "flavor": "超导材料里的常客，低温才肯表演。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 42,
+      "symbol": "Mo",
+      "config": "[Kr]4d5 5s1",
+      "configSuper": "[Kr]4d⁵ 5s¹",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "钼",
+      "pos": [
+        5,
+        6
+      ],
+      "flavor": "高温合金与固氮酶的帮手，庄稼的隐形肥料。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 43,
+      "symbol": "Tc",
+      "config": "[Kr]5s2 4d5",
+      "configSuper": "[Kr]5s² 4d⁵",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "锝",
+      "pos": [
+        5,
+        7
+      ],
+      "flavor": "第一个被人工制造的元素，所有同位素都在慢慢消失。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 44,
+      "symbol": "Ru",
+      "config": "[Kr]4d7 5s1",
+      "configSuper": "[Kr]4d⁷ 5s¹",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "钌",
+      "pos": [
+        5,
+        8
+      ],
+      "flavor": "催化剂里的黑马，低调但好使。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 45,
+      "symbol": "Rh",
+      "config": "[Kr]4d8 5s1",
+      "configSuper": "[Kr]4d⁸ 5s¹",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "铑",
+      "pos": [
+        5,
+        9
+      ],
+      "flavor": "比黄金还贵，专治汽车尾气。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 46,
+      "symbol": "Pd",
+      "config": "[Kr]4d10",
+      "configSuper": "[Kr]4d¹⁰",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "钯",
+      "pos": [
+        5,
+        10
+      ],
+      "flavor": "吸氢高手，能吞下比自己还大一堆的氢。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 47,
+      "symbol": "Ag",
+      "config": "[Kr]4d10 5s1",
+      "configSuper": "[Kr]4d¹⁰ 5s¹",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "银",
+      "pos": [
+        5,
+        11
+      ],
+      "flavor": "高冷病弱：见碘沉、见硫黑，被越锁越紧。",
+      "category": "transition",
+      "zone": "ds"
+    },
+    {
+      "z": 48,
+      "symbol": "Cd",
+      "config": "[Kr]5s2 4d10",
+      "configSuper": "[Kr]5s² 4d¹⁰",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "镉",
+      "pos": [
+        5,
+        12
+      ],
+      "flavor": "有毒重金属，痛痛病的元凶。",
+      "category": "transition",
+      "zone": "ds"
+    },
+    {
+      "z": 49,
+      "symbol": "In",
+      "config": "[Kr]5s2 4d10 5p1",
+      "configSuper": "[Kr]5s² 4d¹⁰ 5p¹",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "铟",
+      "pos": [
+        5,
+        13
+      ],
+      "flavor": "触摸屏的透明导电膜，看不见却很忙。",
+      "category": "postmetal",
+      "zone": "p"
+    },
+    {
+      "z": 50,
+      "symbol": "Sn",
+      "config": "[Kr]5s2 4d10 5p2",
+      "configSuper": "[Kr]5s² 4d¹⁰ 5p²",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "锡",
+      "pos": [
+        5,
+        14
+      ],
+      "flavor": "低温会自己碎成粉末，锡疫发作起来六亲不认。",
+      "category": "postmetal",
+      "zone": "p"
+    },
+    {
+      "z": 51,
+      "symbol": "Sb",
+      "config": "[Kr]5s2 4d10 5p3",
+      "configSuper": "[Kr]5s² 4d¹⁰ 5p³",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "锑",
+      "pos": [
+        5,
+        15
+      ],
+      "flavor": "阻燃剂里低调的狠角色。",
+      "category": "metalloid",
+      "zone": "p"
+    },
+    {
+      "z": 52,
+      "symbol": "Te",
+      "config": "[Kr]5s2 4d10 5p4",
+      "configSuper": "[Kr]5s² 4d¹⁰ 5p⁴",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "碲",
+      "pos": [
+        5,
+        16
+      ],
+      "flavor": "半导体与碲化物玻璃，闻着就让人退三步。",
+      "category": "metalloid",
+      "zone": "p"
+    },
+    {
+      "z": 53,
+      "symbol": "I",
+      "config": "[Kr]5s2 4d10 5p5",
+      "configSuper": "[Kr]5s² 4d¹⁰ 5p⁵",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "碘",
+      "pos": [
+        5,
+        17
+      ],
+      "flavor": "兔耳，易升华成紫色蒸汽；加碘盐里的常客。",
+      "category": "halogen",
+      "zone": "p"
+    },
+    {
+      "z": 54,
+      "symbol": "Xe",
+      "config": "[Kr]5s2 4d10 5p6",
+      "configSuper": "[Kr]5s² 4d¹⁰ 5p⁶",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "氙",
+      "pos": [
+        5,
+        18
+      ],
+      "flavor": "惰性气体里最会发光的，氙灯亮得像小太阳。",
+      "category": "noble",
+      "zone": "p"
+    },
+    {
+      "z": 55,
+      "symbol": "Cs",
+      "config": "[Xe]6s1",
+      "configSuper": "[Xe]6s¹",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "铯",
+      "pos": [
+        6,
+        1
+      ],
+      "flavor": "最活泼的金属之一，原子钟靠它数秒。",
+      "category": "alkali",
+      "zone": "s"
+    },
+    {
+      "z": 56,
+      "symbol": "Ba",
+      "config": "[Xe]6s2",
+      "configSuper": "[Xe]6s²",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "钡",
+      "pos": [
+        6,
+        2
+      ],
+      "flavor": "硫酸钡能当造影剂，可溶性钡盐却是毒。",
+      "category": "alkaline",
+      "zone": "s"
+    },
+    {
+      "z": 57,
+      "symbol": "La",
+      "config": "[Xe]5d1 6s2",
+      "configSuper": "[Xe]5d¹ 6s²",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "镧",
+      "pos": [
+        8,
+        3
+      ],
+      "flavor": "镧系老大，光学玻璃里的常驻嘉宾。",
+      "category": "lanthanide",
+      "zone": "f"
+    },
+    {
+      "z": 58,
+      "symbol": "Ce",
+      "config": "[Xe]4f1 5d1 6s2",
+      "configSuper": "[Xe]4f¹ 5d¹ 6s²",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "铈",
+      "pos": [
+        8,
+        4
+      ],
+      "flavor": "打火石里的火花制造者，稀土里的头号劳模。",
+      "category": "lanthanide",
+      "zone": "f"
+    },
+    {
+      "z": 59,
+      "symbol": "Pr",
+      "config": "[Xe]6s2 4f3",
+      "configSuper": "[Xe]6s² 4f³",
+      "block": "f",
+      "color": "#cf9bff",
+      "name": "镨",
+      "pos": [
+        8,
+        5
+      ],
+      "flavor": "黄绿色玻璃的着色剂，常见的\"隐姓埋名者\"。",
+      "category": "lanthanide",
+      "zone": "f"
+    },
+    {
+      "z": 60,
+      "symbol": "Nd",
+      "config": "[Xe]6s2 4f4",
+      "configSuper": "[Xe]6s² 4f⁴",
+      "block": "f",
+      "color": "#cf9bff",
+      "name": "钕",
+      "pos": [
+        8,
+        6
+      ],
+      "flavor": "强磁铁的灵魂，耳机与马达都靠它。",
+      "category": "lanthanide",
+      "zone": "f"
+    },
+    {
+      "z": 61,
+      "symbol": "Pm",
+      "config": "[Xe]6s2 4f5",
+      "configSuper": "[Xe]6s² 4f⁵",
+      "block": "f",
+      "color": "#cf9bff",
+      "name": "钷",
+      "pos": [
+        8,
+        7
+      ],
+      "flavor": "稀有又放射，几乎抓不到手里的那一撮。",
+      "category": "lanthanide",
+      "zone": "f"
+    },
+    {
+      "z": 62,
+      "symbol": "Sm",
+      "config": "[Xe]6s2 4f6",
+      "configSuper": "[Xe]6s² 4f⁶",
+      "block": "f",
+      "color": "#cf9bff",
+      "name": "钐",
+      "pos": [
+        8,
+        8
+      ],
+      "flavor": "钐钴磁铁的主将，耐高温不妥协。",
+      "category": "lanthanide",
+      "zone": "f"
+    },
+    {
+      "z": 63,
+      "symbol": "Eu",
+      "config": "[Xe]6s2 4f7",
+      "configSuper": "[Xe]6s² 4f⁷",
+      "block": "f",
+      "color": "#cf9bff",
+      "name": "铕",
+      "pos": [
+        8,
+        9
+      ],
+      "flavor": "红色荧光粉，屏幕与防伪的常客。",
+      "category": "lanthanide",
+      "zone": "f"
+    },
+    {
+      "z": 64,
+      "symbol": "Gd",
+      "config": "[Xe]4f7 5d1 6s2",
+      "configSuper": "[Xe]4f⁷ 5d¹ 6s²",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "钆",
+      "pos": [
+        8,
+        10
+      ],
+      "flavor": "磁共振造影剂的顺磁担当。",
+      "category": "lanthanide",
+      "zone": "f"
+    },
+    {
+      "z": 65,
+      "symbol": "Tb",
+      "config": "[Xe]6s2 4f9",
+      "configSuper": "[Xe]6s² 4f⁹",
+      "block": "f",
+      "color": "#cf9bff",
+      "name": "铽",
+      "pos": [
+        8,
+        11
+      ],
+      "flavor": "绿色荧光与磁致伸缩材料，会动的那种好看。",
+      "category": "lanthanide",
+      "zone": "f"
+    },
+    {
+      "z": 66,
+      "symbol": "Dy",
+      "config": "[Xe]6s2 4f10",
+      "configSuper": "[Xe]6s² 4f¹⁰",
+      "block": "f",
+      "color": "#cf9bff",
+      "name": "镝",
+      "pos": [
+        8,
+        12
+      ],
+      "flavor": "钕磁铁里的增强剂，高温也不退磁。",
+      "category": "lanthanide",
+      "zone": "f"
+    },
+    {
+      "z": 67,
+      "symbol": "Ho",
+      "config": "[Xe]6s2 4f11",
+      "configSuper": "[Xe]6s² 4f¹¹",
+      "block": "f",
+      "color": "#cf9bff",
+      "name": "钬",
+      "pos": [
+        8,
+        13
+      ],
+      "flavor": "钬激光切结石一把好手。",
+      "category": "lanthanide",
+      "zone": "f"
+    },
+    {
+      "z": 68,
+      "symbol": "Er",
+      "config": "[Xe]6s2 4f12",
+      "configSuper": "[Xe]6s² 4f¹²",
+      "block": "f",
+      "color": "#cf9bff",
+      "name": "铒",
+      "pos": [
+        8,
+        14
+      ],
+      "flavor": "光纤放大器的核心，信号越远越需要它。",
+      "category": "lanthanide",
+      "zone": "f"
+    },
+    {
+      "z": 69,
+      "symbol": "Tm",
+      "config": "[Xe]6s2 4f13",
+      "configSuper": "[Xe]6s² 4f¹³",
+      "block": "f",
+      "color": "#cf9bff",
+      "name": "铥",
+      "pos": [
+        8,
+        15
+      ],
+      "flavor": "最稀有稳定的镧系之一，贵得没道理。",
+      "category": "lanthanide",
+      "zone": "f"
+    },
+    {
+      "z": 70,
+      "symbol": "Yb",
+      "config": "[Xe]6s2 4f14",
+      "configSuper": "[Xe]6s² 4f¹⁴",
+      "block": "f",
+      "color": "#cf9bff",
+      "name": "镱",
+      "pos": [
+        8,
+        16
+      ],
+      "flavor": "原子钟里的精密时间，一秒都不许差。",
+      "category": "lanthanide",
+      "zone": "f"
+    },
+    {
+      "z": 71,
+      "symbol": "Lu",
+      "config": "[Xe]6s2 4f14 5d1",
+      "configSuper": "[Xe]6s² 4f¹⁴ 5d¹",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "镥",
+      "pos": [
+        8,
+        17
+      ],
+      "flavor": "镧系收尾，PET 显像的伙伴。",
+      "category": "lanthanide",
+      "zone": "f"
+    },
+    {
+      "z": 72,
+      "symbol": "Hf",
+      "config": "[Xe]6s2 4f14 5d2",
+      "configSuper": "[Xe]6s² 4f¹⁴ 5d²",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "铪",
+      "pos": [
+        6,
+        4
+      ],
+      "flavor": "核反应堆控制棒，和锆是双胞胎。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 73,
+      "symbol": "Ta",
+      "config": "[Xe]6s2 4f14 5d3",
+      "configSuper": "[Xe]6s² 4f¹⁴ 5d³",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "钽",
+      "pos": [
+        6,
+        5
+      ],
+      "flavor": "电容之王，看着沉稳，其实极能忍受腐蚀。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 74,
+      "symbol": "W",
+      "config": "[Xe]6s2 4f14 5d4",
+      "configSuper": "[Xe]6s² 4f¹⁴ 5d⁴",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "钨",
+      "pos": [
+        6,
+        6
+      ],
+      "flavor": "熔点最高的金属，灯丝烧到发白也不认输。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 75,
+      "symbol": "Re",
+      "config": "[Xe]6s2 4f14 5d5",
+      "configSuper": "[Xe]6s² 4f¹⁴ 5d⁵",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "铼",
+      "pos": [
+        6,
+        7
+      ],
+      "flavor": "最晚被发现的稳定元素，喷气发动机里的高温英雄。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 76,
+      "symbol": "Os",
+      "config": "[Xe]6s2 4f14 5d6",
+      "configSuper": "[Xe]6s² 4f¹⁴ 5d⁶",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "锇",
+      "pos": [
+        6,
+        8
+      ],
+      "flavor": "密度最大，拿在手里沉得吓人。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 77,
+      "symbol": "Ir",
+      "config": "[Xe]6s2 4f14 5d7",
+      "configSuper": "[Xe]6s² 4f¹⁴ 5d⁷",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "铱",
+      "pos": [
+        6,
+        9
+      ],
+      "flavor": "最耐腐蚀，恐龙灭绝层里的那条\"铱线\"就是它。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 78,
+      "symbol": "Pt",
+      "config": "[Xe]4f14 5d9 6s1",
+      "configSuper": "[Xe]4f¹⁴ 5d⁹ 6s¹",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "铂",
+      "pos": [
+        6,
+        10
+      ],
+      "flavor": "催化剂里的贵族，抗癌药也很能打。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 79,
+      "symbol": "Au",
+      "config": "[Xe]4f14 5d10 6s1",
+      "configSuper": "[Xe]4f¹⁴ 5d¹⁰ 6s¹",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "金",
+      "pos": [
+        6,
+        11
+      ],
+      "flavor": "最不活泼的贵金属，怎么折腾都不变色。",
+      "category": "transition",
+      "zone": "ds"
+    },
+    {
+      "z": 80,
+      "symbol": "Hg",
+      "config": "[Xe]6s2 4f14 5d10",
+      "configSuper": "[Xe]6s² 4f¹⁴ 5d¹⁰",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "汞",
+      "pos": [
+        6,
+        12
+      ],
+      "flavor": "常温唯一液态金属，蒸气有毒，体温计里的老古董。",
+      "category": "transition",
+      "zone": "ds"
+    },
+    {
+      "z": 81,
+      "symbol": "Tl",
+      "config": "[Xe]6s2 4f14 5d10 6p1",
+      "configSuper": "[Xe]6s² 4f¹⁴ 5d¹⁰ 6p¹",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "铊",
+      "pos": [
+        6,
+        13
+      ],
+      "flavor": "无色无味的剧毒，历史上有名的\"下毒材料\"。",
+      "category": "postmetal",
+      "zone": "p"
+    },
+    {
+      "z": 82,
+      "symbol": "Pb",
+      "config": "[Xe]6s2 4f14 5d10 6p2",
+      "configSuper": "[Xe]6s² 4f¹⁴ 5d¹⁰ 6p²",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "铅",
+      "pos": [
+        6,
+        14
+      ],
+      "flavor": "沉重、柔软、有毒，含铅汽油的旧账还没算完。",
+      "category": "postmetal",
+      "zone": "p"
+    },
+    {
+      "z": 83,
+      "symbol": "Bi",
+      "config": "[Xe]6s2 4f14 5d10 6p3",
+      "configSuper": "[Xe]6s² 4f¹⁴ 5d¹⁰ 6p³",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "铋",
+      "pos": [
+        6,
+        15
+      ],
+      "flavor": "无毒重金属，表面那层彩虹氧化膜很好看。",
+      "category": "postmetal",
+      "zone": "p"
+    },
+    {
+      "z": 84,
+      "symbol": "Po",
+      "config": "[Xe]6s2 4f14 5d10 6p4",
+      "configSuper": "[Xe]6s² 4f¹⁴ 5d¹⁰ 6p⁴",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "钋",
+      "pos": [
+        6,
+        16
+      ],
+      "flavor": "极毒放射性，居里夫妇发现的狠角色。",
+      "category": "postmetal",
+      "zone": "p"
+    },
+    {
+      "z": 85,
+      "symbol": "At",
+      "config": "[Xe]6s2 4f14 5d10 6p5",
+      "configSuper": "[Xe]6s² 4f¹⁴ 5d¹⁰ 6p⁵",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "砹",
+      "pos": [
+        6,
+        17
+      ],
+      "flavor": "最稀有的天然元素，半透明耳鳍若隐若现。",
+      "category": "halogen",
+      "zone": "p"
+    },
+    {
+      "z": 86,
+      "symbol": "Rn",
+      "config": "[Xe]6s2 4f14 5d10 6p6",
+      "configSuper": "[Xe]6s² 4f¹⁴ 5d¹⁰ 6p⁶",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "氡",
+      "pos": [
+        6,
+        18
+      ],
+      "flavor": "放射性惰性气体，地下室的隐患。",
+      "category": "noble",
+      "zone": "p"
+    },
+    {
+      "z": 87,
+      "symbol": "Fr",
+      "config": "[Rn]7s1",
+      "configSuper": "[Rn]7s¹",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "钫",
+      "pos": [
+        7,
+        1
+      ],
+      "flavor": "最不稳定的天然元素，几乎抓不住。",
+      "category": "alkali",
+      "zone": "s"
+    },
+    {
+      "z": 88,
+      "symbol": "Ra",
+      "config": "[Rn]7s2",
+      "configSuper": "[Rn]7s²",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "镭",
+      "pos": [
+        7,
+        2
+      ],
+      "flavor": "会发光，放射性极强，名字属于居里夫人。",
+      "category": "alkaline",
+      "zone": "s"
+    },
+    {
+      "z": 89,
+      "symbol": "Ac",
+      "config": "[Rn]6d1 7s2",
+      "configSuper": "[Rn]6d¹ 7s²",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "锕",
+      "pos": [
+        9,
+        3
+      ],
+      "flavor": "锕系开头，蓝白色的微光。",
+      "category": "actinide",
+      "zone": "f"
+    },
+    {
+      "z": 90,
+      "symbol": "Th",
+      "config": "[Rn]6d2 7s2",
+      "configSuper": "[Rn]6d² 7s²",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "钍",
+      "pos": [
+        9,
+        4
+      ],
+      "flavor": "潜在的核燃料，比铀更让人惦记。",
+      "category": "actinide",
+      "zone": "f"
+    },
+    {
+      "z": 91,
+      "symbol": "Pa",
+      "config": "[Rn]5f2 6d1 7s2",
+      "configSuper": "[Rn]5f² 6d¹ 7s²",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "镤",
+      "pos": [
+        9,
+        5
+      ],
+      "flavor": "罕见又放射，寿命短得离谱。",
+      "category": "actinide",
+      "zone": "f"
+    },
+    {
+      "z": 92,
+      "symbol": "U",
+      "config": "[Rn]5f3 6d1 7s2",
+      "configSuper": "[Rn]5f³ 6d¹ 7s²",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "铀",
+      "pos": [
+        9,
+        6
+      ],
+      "flavor": "核燃料本尊，235 与 238 差一点天差地别。",
+      "category": "actinide",
+      "zone": "f"
+    },
+    {
+      "z": 93,
+      "symbol": "Np",
+      "config": "[Rn]5f4 6d1 7s2",
+      "configSuper": "[Rn]5f⁴ 6d¹ 7s²",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "镎",
+      "pos": [
+        9,
+        7
+      ],
+      "flavor": "第一个超铀元素，从预言里造出来。",
+      "category": "actinide",
+      "zone": "f"
+    },
+    {
+      "z": 94,
+      "symbol": "Pu",
+      "config": "[Rn]7s2 5f6",
+      "configSuper": "[Rn]7s² 5f⁶",
+      "block": "f",
+      "color": "#cf9bff",
+      "name": "钚",
+      "pos": [
+        9,
+        8
+      ],
+      "flavor": "电池与核武，能量惊人。",
+      "category": "actinide",
+      "zone": "f"
+    },
+    {
+      "z": 95,
+      "symbol": "Am",
+      "config": "[Rn]7s2 5f7",
+      "configSuper": "[Rn]7s² 5f⁷",
+      "block": "f",
+      "color": "#cf9bff",
+      "name": "镅",
+      "pos": [
+        9,
+        9
+      ],
+      "flavor": "烟雾报警器里的微量放射源，小小一颗很顶用。",
+      "category": "actinide",
+      "zone": "f"
+    },
+    {
+      "z": 96,
+      "symbol": "Cm",
+      "config": "[Rn]5f7 6d1 7s2",
+      "configSuper": "[Rn]5f⁷ 6d¹ 7s²",
+      "block": "s",
+      "color": "#ffd54a",
+      "name": "锔",
+      "pos": [
+        9,
+        10
+      ],
+      "flavor": "名字来自居里夫妇，会发光的放射体。",
+      "category": "actinide",
+      "zone": "f"
+    },
+    {
+      "z": 97,
+      "symbol": "Bk",
+      "config": "[Rn]7s2 5f9",
+      "configSuper": "[Rn]7s² 5f⁹",
+      "block": "f",
+      "color": "#cf9bff",
+      "name": "锫",
+      "pos": [
+        9,
+        11
+      ],
+      "flavor": "以伯克利命名，人造元素的常客。",
+      "category": "actinide",
+      "zone": "f"
+    },
+    {
+      "z": 98,
+      "symbol": "Cf",
+      "config": "[Rn]7s2 5f10",
+      "configSuper": "[Rn]7s² 5f¹⁰",
+      "block": "f",
+      "color": "#cf9bff",
+      "name": "锎",
+      "pos": [
+        9,
+        12
+      ],
+      "flavor": "中子源，昂贵得离谱的人造礼物。",
+      "category": "actinide",
+      "zone": "f"
+    },
+    {
+      "z": 99,
+      "symbol": "Es",
+      "config": "[Rn]7s2 5f11",
+      "configSuper": "[Rn]7s² 5f¹¹",
+      "block": "f",
+      "color": "#cf9bff",
+      "name": "锿",
+      "pos": [
+        9,
+        13
+      ],
+      "flavor": "名字来自爱因斯坦，稀薄又短命。",
+      "category": "actinide",
+      "zone": "f"
+    },
+    {
+      "z": 100,
+      "symbol": "Fm",
+      "config": "[Rn]7s2 5f12",
+      "configSuper": "[Rn]7s² 5f¹²",
+      "block": "f",
+      "color": "#cf9bff",
+      "name": "镄",
+      "pos": [
+        9,
+        14
+      ],
+      "flavor": "名字来自费米，第一百号元素。",
+      "category": "actinide",
+      "zone": "f"
+    },
+    {
+      "z": 101,
+      "symbol": "Md",
+      "config": "[Rn]7s2 5f13",
+      "configSuper": "[Rn]7s² 5f¹³",
+      "block": "f",
+      "color": "#cf9bff",
+      "name": "钔",
+      "pos": [
+        9,
+        15
+      ],
+      "flavor": "以门捷列夫命名——元素世界的立法者。",
+      "category": "actinide",
+      "zone": "f"
+    },
+    {
+      "z": 102,
+      "symbol": "No",
+      "config": "[Rn]7s2 5f14",
+      "configSuper": "[Rn]7s² 5f¹⁴",
+      "block": "f",
+      "color": "#cf9bff",
+      "name": "锘",
+      "pos": [
+        9,
+        16
+      ],
+      "flavor": "以诺贝尔命名，稀有得很。",
+      "category": "actinide",
+      "zone": "f"
+    },
+    {
+      "z": 103,
+      "symbol": "Lr",
+      "config": "[Rn]7s2 5f14 6d1",
+      "configSuper": "[Rn]7s² 5f¹⁴ 6d¹",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "铹",
+      "pos": [
+        9,
+        17
+      ],
+      "flavor": "锕系的尾巴，以劳伦斯命名。",
+      "category": "actinide",
+      "zone": "f"
+    },
+    {
+      "z": 104,
+      "symbol": "Rf",
+      "config": "[Rn]7s2 5f14 6d2",
+      "configSuper": "[Rn]7s² 5f¹⁴ 6d²",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "𬬻",
+      "pos": [
+        7,
+        4
+      ],
+      "flavor": "以卢瑟福命名，人造到让周期表继续变长。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 105,
+      "symbol": "Db",
+      "config": "[Rn]7s2 5f14 6d3",
+      "configSuper": "[Rn]7s² 5f¹⁴ 6d³",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "𬭊",
+      "pos": [
+        7,
+        5
+      ],
+      "flavor": "以杜布纳命名，超重元素的一员。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 106,
+      "symbol": "Sg",
+      "config": "[Rn]7s2 5f14 6d4",
+      "configSuper": "[Rn]7s² 5f¹⁴ 6d⁴",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "𬭳",
+      "pos": [
+        7,
+        6
+      ],
+      "flavor": "以西博格命名，努力延长周期的老前辈。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 107,
+      "symbol": "Bh",
+      "config": "[Rn]7s2 5f14 6d5",
+      "configSuper": "[Rn]7s² 5f¹⁴ 6d⁵",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "𬭛",
+      "pos": [
+        7,
+        7
+      ],
+      "flavor": "以玻尔命名，量子世界的纪念。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 108,
+      "symbol": "Hs",
+      "config": "[Rn]7s2 5f14 6d6",
+      "configSuper": "[Rn]7s² 5f¹⁴ 6d⁶",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "𬭶",
+      "pos": [
+        7,
+        8
+      ],
+      "flavor": "以哈恩命名，裂变发现者的勋章。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 109,
+      "symbol": "Mt",
+      "config": "[Rn]7s2 5f14 6d7",
+      "configSuper": "[Rn]7s² 5f¹⁴ 6d⁷",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "鿏",
+      "pos": [
+        7,
+        9
+      ],
+      "flavor": "以迈特纳命名，核裂变的干将。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 110,
+      "symbol": "Ds",
+      "config": "[Rn]7s2 5f14 6d8",
+      "configSuper": "[Rn]7s² 5f¹⁴ 6d⁸",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "𫟼",
+      "pos": [
+        7,
+        10
+      ],
+      "flavor": "以达姆施塔特命名，实验室造出来的存在。",
+      "category": "transition",
+      "zone": "d"
+    },
+    {
+      "z": 111,
+      "symbol": "Rg",
+      "config": "[Rn]7s2 5f14 6d9",
+      "configSuper": "[Rn]7s² 5f¹⁴ 6d⁹",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "𬬭",
+      "pos": [
+        7,
+        11
+      ],
+      "flavor": "以伦琴命名，X 射线的老父亲。",
+      "category": "transition",
+      "zone": "ds"
+    },
+    {
+      "z": 112,
+      "symbol": "Cn",
+      "config": "[Rn]7s2 5f14 6d10",
+      "configSuper": "[Rn]7s² 5f¹⁴ 6d¹⁰",
+      "block": "d",
+      "color": "#8ef0b0",
+      "name": "鿔",
+      "pos": [
+        7,
+        12
+      ],
+      "flavor": "以哥白尼命名，周期表里的天文学家。",
+      "category": "transition",
+      "zone": "ds"
+    },
+    {
+      "z": 113,
+      "symbol": "Nh",
+      "config": "[Rn]7s2 5f14 6d10 7p1",
+      "configSuper": "[Rn]7s² 5f¹⁴ 6d¹⁰ 7p¹",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "鿭",
+      "pos": [
+        7,
+        13
+      ],
+      "flavor": "以日本命名，亚洲第一个元素。",
+      "category": "postmetal",
+      "zone": "p"
+    },
+    {
+      "z": 114,
+      "symbol": "Fl",
+      "config": "[Rn]7s2 5f14 6d10 7p2",
+      "configSuper": "[Rn]7s² 5f¹⁴ 6d¹⁰ 7p²",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "𫓧",
+      "pos": [
+        7,
+        14
+      ],
+      "flavor": "以弗廖罗夫命名，超重元素的老将。",
+      "category": "postmetal",
+      "zone": "p"
+    },
+    {
+      "z": 115,
+      "symbol": "Mc",
+      "config": "[Rn]7s2 5f14 6d10 7p3",
+      "configSuper": "[Rn]7s² 5f¹⁴ 6d¹⁰ 7p³",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "镆",
+      "pos": [
+        7,
+        15
+      ],
+      "flavor": "以莫斯科命名，编号 115 的短命客。",
+      "category": "postmetal",
+      "zone": "p"
+    },
+    {
+      "z": 116,
+      "symbol": "Lv",
+      "config": "[Rn]7s2 5f14 6d10 7p4",
+      "configSuper": "[Rn]7s² 5f¹⁴ 6d¹⁰ 7p⁴",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "𫟷",
+      "pos": [
+        7,
+        16
+      ],
+      "flavor": "以利弗莫尔命名，寿命以毫秒计。",
+      "category": "postmetal",
+      "zone": "p"
+    },
+    {
+      "z": 117,
+      "symbol": "Ts",
+      "config": "[Rn]7s2 5f14 6d10 7p5",
+      "configSuper": "[Rn]7s² 5f¹⁴ 6d¹⁰ 7p⁵",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "鿬",
+      "pos": [
+        7,
+        17
+      ],
+      "flavor": "以田纳西命名，最后一个卤族，脾气没谱。",
+      "category": "halogen",
+      "zone": "p"
+    },
+    {
+      "z": 118,
+      "symbol": "Og",
+      "config": "[Rn]7s2 5f14 6d10 7p6",
+      "configSuper": "[Rn]7s² 5f¹⁴ 6d¹⁰ 7p⁶",
+      "block": "p",
+      "color": "#6fc8ff",
+      "name": "鿫",
+      "pos": [
+        7,
+        18
+      ],
+      "flavor": "以奥加涅相命名，周期表最后一格。走过这里，故事开始循环。",
+      "category": "noble",
+      "zone": "p"
+    }
+  ],
+  "accidents": [
+    {
+      "id": "tube-burst",
+      "name": "试管炸裂",
+      "weight": 3,
+      "money": -20,
+      "mood": -8,
+      "bark": "（手忙脚乱）试管炸了……冷凝水回流，要赔玻璃钱 (＞﹏＜)"
+    },
+    {
+      "id": "spill",
+      "name": "液体喷出",
+      "weight": 3,
+      "money": -10,
+      "mood": -6,
+      "bark": "（擦桌子）液体喷出来了……加热不能超过三分之一呀 (´･ω･`)"
+    },
+    {
+      "id": "label",
+      "name": "标签腐蚀",
+      "weight": 2,
+      "money": -15,
+      "bark": "（看着烂掉的标签）呜，倒液体要标签朝手心才对……整瓶报废了"
+    },
+    {
+      "id": "stopper",
+      "name": "瓶塞污染",
+      "weight": 2,
+      "money": -12,
+      "bark": "（叹气）瓶塞倒放在桌上了，这瓶不能用了……"
+    },
+    {
+      "id": "turbid",
+      "name": "滤液浑浊",
+      "weight": 2,
+      "money": -8,
+      "bark": "（盯着浑浊的滤液）一贴二低三靠……要返工了"
+    },
+    {
+      "id": "miscalc",
+      "name": "浓度算错",
+      "weight": 2,
+      "money": -20,
+      "bark": "（掰手指）算错了……5% 和 50% 差好多，被退货了"
+    },
+    {
+      "id": "acid",
+      "name": "酸溅到身上",
+      "weight": 2,
+      "mood": -10,
+      "bark": "（急急忙忙去冲洗）酸入水！沿器壁、慢慢倒……我记得的！"
+    },
+    {
+      "id": "fire",
+      "name": "酒精灯失火",
+      "weight": 1,
+      "money": -30,
+      "mood": -12,
+      "bark": "（用灯帽盖住）不能吹！不能吹！……吓死我了"
+    },
+    {
+      "id": "overload",
+      "name": "称量超量程",
+      "weight": 1,
+      "money": -25,
+      "bark": "（心虚）天平好像被我压坏了……超载了"
+    },
+    {
+      "id": "smuggle",
+      "name": "药品带出实验室",
+      "weight": 1,
+      "money": -40,
+      "mood": -15,
+      "bark": "（被老师抓个正着）我、我错了……剩余药品不能带走的"
+    }
+  ],
+  "barks": [
+    {
+      "id": "hungry",
+      "text": "（捂着肚子）肚子在叫了……有没有葡萄糖晶体呀 (´･ω･`)",
+      "priority": 80,
+      "cooldown": 300000,
+      "when": {
+        "maxSatiety": 25
+      }
+    },
+    {
+      "id": "dry",
+      "text": "（拧开瓶盖）石蜡油见底了，再不喝我会变暗的……",
+      "priority": 75,
+      "cooldown": 360000,
+      "when": {
+        "maxElectron": 101
+      }
+    },
+    {
+      "id": "oxidized",
+      "text": "（摸了摸手臂）呜，表面又灰了……要抛光了吗 (´･ω･`)",
+      "priority": 70,
+      "cooldown": 480000,
+      "when": {
+        "minOxidation": 65
+      }
+    },
+    {
+      "id": "dizzy",
+      "text": "（晃了晃）有点晕正电荷……我是不是又失电子了 (・_・;)",
+      "priority": 85,
+      "cooldown": 360000,
+      "when": {
+        "maxElectron": 20
+      }
+    },
+    {
+      "id": "sad",
+      "text": "（缩在角落）今天不太想说话……",
+      "priority": 60,
+      "cooldown": 600000,
+      "when": {
+        "maxMood": 25
+      }
+    },
+    {
+      "id": "working",
+      "text": "（认真地）实验中，请勿打扰……大概",
+      "priority": 50,
+      "cooldown": 180000,
+      "when": {
+        "working": true
+      }
+    },
+    {
+      "id": "late",
+      "text": "（打哈欠）这么晚了还不睡吗 (。-ω-)zzz",
+      "priority": 40,
+      "cooldown": 1200000,
+      "when": {
+        "hourFrom": 0,
+        "hourTo": 5
+      }
+    },
+    {
+      "id": "morning",
+      "text": "早呀~ 今天也要做实验吗 (๑•̀ㅂ•́)و✧",
+      "priority": 35,
+      "cooldown": 3600000,
+      "when": {
+        "hourFrom": 6,
+        "hourTo": 9
+      }
+    },
+    {
+      "id": "noon",
+      "text": "（趴在桌上）中午了……想吃点固体试剂",
+      "priority": 30,
+      "cooldown": 3600000,
+      "when": {
+        "hourFrom": 11,
+        "hourTo": 13
+      }
+    },
+    {
+      "id": "happy",
+      "text": "（晃着腿）今天状态不错，电子也很听话呢 (￣▽￣)",
+      "priority": 20,
+      "cooldown": 900000,
+      "when": {
+        "minMood": 75
+      }
+    },
+    {
+      "id": "idle1",
+      "text": "（发呆）……啊，我刚才是不是又走神了",
+      "priority": 10,
+      "cooldown": 720000,
+      "when": {}
+    },
+    {
+      "id": "idle2",
+      "text": "（小声）我是被写出来的呀……但被摸头还是会开心 (⁄ ⁄•⁄ω⁄•⁄ ⁄)",
+      "priority": 10,
+      "cooldown": 1800000,
+      "when": {}
+    },
+    {
+      "id": "idle3",
+      "text": "（翻记录本）这个反应式……配平好难",
+      "priority": 9,
+      "cooldown": 1200000,
+      "when": {}
+    },
+    {
+      "id": "idle4",
+      "text": "（看向窗外）今天的空气湿度有点高，我不太喜欢",
+      "priority": 8,
+      "cooldown": 1500000,
+      "when": {}
+    }
+  ],
+  "normalBarks": {
+    "hungry": "（摸摸肚子）有点饿啦……有吃的吗 (´･ω･`)",
+    "dry": "（举起空杯子）水喝完了，好渴呀……",
+    "oxidized": "（皱鼻子）身上有点脏了，想洗个澡",
+    "dizzy": "（晃了晃）头有点晕，想休息一下……",
+    "sad": "（抱着膝盖）今天心情不太好……",
+    "working": "（忙忙碌碌）我在认真做事哦",
+    "late": "（打了个哈欠）有点晚了，要不要早点休息？",
+    "morning": "（揉眼睛）早上好呀！",
+    "noon": "（闻了闻）到饭点了，吃饭吃饭！",
+    "happy": "（转了个圈）今天心情超好！",
+    "idle1": "（发呆中）嗯……今天要做什么呢",
+    "idle2": "（看看你）在忙吗？要不要休息一下",
+    "idle3": "（戳戳屏幕）陪我一会儿嘛",
+    "idle4": "（伸懒腰）坐了太久，起来走走吧",
+    "pet1": "（被摸头）诶嘿……",
+    "pet2": "（眯起眼睛）再摸一下也不是不行 (￣ω￣;)",
+    "pet3": "（脸红）唔……摸头的手法很熟练嘛",
+    "pet4": "（躲了一下）头发会乱的啦~"
+  },
+  "clickBarks": [
+    {
+      "id": "pet1",
+      "text": "（被摸头）诶嘿……",
+      "priority": 90,
+      "cooldown": 15000
+    },
+    {
+      "id": "pet2",
+      "text": "（眯起眼睛）再摸一下也不是不行 (￣ω￣;)",
+      "priority": 90,
+      "cooldown": 15000
+    },
+    {
+      "id": "pet3",
+      "text": "（脸红）唔……手法很熟练嘛",
+      "priority": 90,
+      "cooldown": 15000
+    },
+    {
+      "id": "pet4",
+      "text": "（躲了一下）头发会乱的啦~",
+      "priority": 90,
+      "cooldown": 15000
+    }
+  ],
+  "periodic": {
+    "scheme": "block",
+    "colors": {
+      "s": "#e8352b",
+      "p": "#8bd24b",
+      "d": "#f6d64b",
+      "ds": "#8fe0ea",
+      "f": "#f3b9e7"
+    },
+    "cellColors": {},
+    "zoneOverrides": {},
+    "zoneNames": {},
+    "bg": "#0e1420"
+  },
+  "periodicPresets": [
+    {
+      "id": "spdf",
+      "name": "五大分区 · 标准",
+      "scheme": "block",
+      "colors": {
+        "s": "#e8352b",
+        "p": "#8bd24b",
+        "d": "#f6d64b",
+        "ds": "#8fe0ea",
+        "f": "#f3b9e7"
+      }
+    },
+    {
+      "id": "spdf-soft",
+      "name": "五大分区 · 柔和",
+      "scheme": "block",
+      "colors": {
+        "s": "#f6b3ae",
+        "p": "#cfe8ab",
+        "d": "#fbeab0",
+        "ds": "#c9f1f5",
+        "f": "#f9d9f2"
+      }
+    },
+    {
+      "id": "category",
+      "name": "元素分类 · 标准",
+      "scheme": "category",
+      "colors": {
+        "alkali": "#ff9d76",
+        "alkaline": "#ffcf6b",
+        "transition": "#8ee6c8",
+        "postmetal": "#7fc7ff",
+        "metalloid": "#b9e07a",
+        "nonmetal": "#8fe1b0",
+        "halogen": "#ffcf8a",
+        "noble": "#c9a8ff",
+        "lanthanide": "#ffb0d0",
+        "actinide": "#f4a6a6"
+      }
+    },
+    {
+      "id": "category-soft",
+      "name": "元素分类 · 柔和",
+      "scheme": "category",
+      "colors": {
+        "alkali": "#ffc9b3",
+        "alkaline": "#ffe3a3",
+        "transition": "#d9f2e6",
+        "postmetal": "#cfe7ff",
+        "metalloid": "#e2f0c4",
+        "nonmetal": "#d3f0dd",
+        "halogen": "#ffe3bd",
+        "noble": "#ead9ff",
+        "lanthanide": "#ffd6e6",
+        "actinide": "#f9d2d2"
+      }
+    }
+  ]
+}

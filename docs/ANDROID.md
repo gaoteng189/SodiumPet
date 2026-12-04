@@ -1,65 +1,22 @@
-# Android 版（SodiumPet for Android）
+# SodiumPet for Android
 
-Android 版把桌宠搬到了手机上：**悬浮在其他 App 之上**的小钠，加上一套原生 WebView 承载的完整界面。
-界面与玩法逻辑直接复用现有的 React + `src/shared` 代码，桌面版（Electron）行为不受影响。
-
-## 功能范围
-
-| 模块 | Android 版 |
-|---|---|
-| Live2D 桌宠悬浮窗（可拖动、轻点摸头、长按菜单） | ✅ |
-| 状态数值 / 离线结算 / 等级 / 任务 / 商店 / 每日礼包 / 成就 | ✅ |
-| AI 对话（OpenAI 兼容接口、流式气泡、知识库注入） | ✅ 独立的聊天页 + 气泡同步 |
-| 多存档 / 皮肤切换 / 导入 Live2D zip | ✅ |
-| 资料库（照片、文件袋、知识库、工作区） | ✅ 系统文件选择器导入 |
-| 本地音乐 / 歌词浮窗 / 编辑模式 / MOD | ❌ 仅桌面版 |
-
-## 架构
-
-```
-android/app/src/main/java/lab/elcross/sodiumpet/
-  MainActivity.kt      启动页：申请悬浮窗权限、启动/停止服务
-  OverlayService.kt    前台服务：桌宠悬浮窗 + 气泡窗口（独立不可触摸）
-  PetOverlayView.kt    悬浮层容器：拖动、长按菜单、触摸透传
-  UiActivity.kt        全屏 WebView：面板 / 详情 / 资料库 / 聊天
-  PickerActivity.kt    透明文件选择中转：复制文件、解压皮肤 zip
-  PetBridge.kt         window.AndroidPet（文件系统、HTTP、文件选择、窗口控制）
-  PetRuntime.kt        引擎 WebView 与界面 WebView 的请求/事件中转
-  PetAssets.kt         WebViewAssetLoader 路径映射 + WebView 初始化
-```
-
-- **一份逻辑，两种宿主**：`src/renderer/src/platform/` 新增宿主适配层。
-  Electron 下 `window.pet` 由 preload 提供；Android 下由 `bridge.ts` 注入，
-  引擎 WebView（桌宠窗口）直接运行状态机（`engine.ts`），界面 WebView 通过原生桥转发请求。
-- **资源路径**：渲染层统一走 `petAsset()`。Android 把 `pet://skins/...` 映射到
-  `https://appassets.androidplatform.net/skins/...`，由 `WebViewAssetLoader` 从 APK
-  资源或应用私有目录读取，因此 `fetch` / `<img>` / Live2D 加载都不用改。
-- **数据目录**：`/data/data/lab.elcross.sodiumpet/files/pet/`
-  （`skins/`、`photos/`、`files/`、`kb/`、`workspace/`），存档与配置在 WebView 的 localStorage。
-- **网络**：AI 请求在原生侧用 `HttpURLConnection` 流式读取再转给引擎，避免 WebView 的 CORS 与流式限制。
+Android 8.0 及以上版本通过前台服务显示桌宠。面板、设置、养成和存档使用 Kotlin，角色由官方 Cubism SDK for Java 的 Android Core 与 OpenGL ES 渲染。Android 构建直接打包模型、纹理和着色器。
 
 ## 构建
 
-前置：JDK 21、Android SDK（platform 35、build-tools 34+）。不要求安装 Android Studio。
+安装 JDK 21、Android SDK Platform 35，并从 [Live2D 官网](https://www.live2d.com/en/sdk/download/java/) 下载 Cubism 5 SDK for Java R5。将 `CUBISM_JAVA_SDK` 指向包含 `Core` 和 `Framework` 的解压目录。也可以向 Gradle 传入 `-PcubismSdk=目录`。
 
-```bash
-npm install
-npm run android:apk          # 产物：android/app/build/outputs/apk/debug/app-debug.apk
-npm run android:apk:release  # 未签名 release 包
+```powershell
+$env:CUBISM_JAVA_SDK = 'C:\SDKs\CubismSdkForJava-5-r.5'
+cd android
+.\gradlew.bat :app:assembleDebug
 ```
 
-脚本会：
+APK 位于 `android/app/build/outputs/apk/debug/app-debug.apk`。已有本地签名配置时，运行 `:app:assembleRelease` 可生成签名包。仓库根目录也提供 `npm run android:apk` 和 `npm run android:apk:release`。
 
-1. `vite build` 生成渲染层产物；
-2. 同步 `out/renderer` 与 `assets/{skins,lib,stickers}` 到 `android/app/src/main/assets/`；
-3. 自动寻找本机 Gradle（优先 `android/gradlew`）和 JDK 21，执行 `assembleDebug`。
+## 存档和升级
 
-也可以直接用 Android Studio 打开 `android/` 目录，或使用仓库内的 Gradle Wrapper：
-
-```bash
-cd android && ./gradlew assembleDebug
-```
-自定义路径：`JAVA_HOME`、`ANDROID_SDK_ROOT`、`GRADLE_BIN`。
+使用同一签名覆盖安装后，首次启动会读取旧版本地数据库的副本，按档案迁移等级、物品、设置、聊天和媒体索引。新的养成数据写入应用私有目录中的 `files/native-game.json`；照片、知识库、文件和导入的模型继续使用 `files/pet/`。
 
 ## 安装与使用
 
@@ -75,23 +32,7 @@ cd android && ./gradlew assembleDebug
    支持 0.5–1.5 倍，默认 0.75 倍。小屏上会等比缩小基准尺寸，使整个缩放范围都能使用。
 5. 通知栏常驻：可收起/显示桌宠、退出。
 
-## 界面外观（Material 3）
 
-- 在「设置 → 图形 → 主题」选择桌面版的「原版默认（深色）」或「日间（浅色）」，两者均支持五种主色。
-- 投喂、试剂店、互动和设置在窄屏把分类折叠到按钮中，点开选择后自动收起。打开全屏页面时，悬浮宠物暂时让出屏幕。
-- 「视线跟随触点」让 Live2D 角色看向手指触碰的位置。
+## 模拟器验收
 
-## 性能
-
-- 每个界面只加载自己的代码分包（面板 ~41KB、编辑器 ~28KB、引擎 ~47KB），
-  不再为一个面板解析整包；
-- 资源缺失时立即返回 404（此前会让 WebView 去请求网络并等 15 秒超时）；
-- 实测 Android 15：面板从点击到可交互约 **0.7 秒**，数据加载完成约 **1 秒**。
-
-## 已知限制
-
-- 部分国产 ROM 会杀掉前台服务：需要在系统设置里允许自启动、关闭电池优化。
-- 悬浮窗在不同 ROM 上对负坐标（气泡伸出屏幕）处理不一致，气泡可能贴边显示。
-- 「拍照」是把桌宠窗口画面存进图库，不是截取整屏。
-- 本地音乐、歌词浮窗、编辑模式、MOD 未在 Android 版实现。
-- 未做代码签名；release 构建需要自行配置 keystore。
+在 MuMu 的多标签模式下，启动页关闭时可能移除应用所在的显示屏。前台服务会在桌面屏幕重新创建角色、气泡和菜单。回到安卓桌面后运行 `node scripts/android-selftest.mjs overlay`，并长按角色检查菜单。

@@ -65,6 +65,17 @@ jobs:
           } > android/keystore.properties
           echo "signed=true" >> "$GITHUB_OUTPUT"
 
+      - name: Prepare Cubism SDK for Java R5
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'CubismSdkForJava-5-r.5.zip'
+          Invoke-WebRequest 'https://cubism.live2d.com/sdk-java/bin/CubismSdkForJava-5-r.5.zip' -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '2BCCF7B3A6CC6FDAEADE2CF1D7A6E544CB4AD71912D0131565648BAA6D515BD3') {
+            throw 'Cubism SDK checksum mismatch'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $env:RUNNER_TEMP
+          "CUBISM_JAVA_SDK=$env:RUNNER_TEMP/CubismSdkForJava-5-r.5" >> $env:GITHUB_ENV
+
       - name: Build APK
         run: npm run android:apk:release
 
