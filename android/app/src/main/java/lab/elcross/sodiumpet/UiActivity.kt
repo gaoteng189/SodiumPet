@@ -37,11 +37,11 @@ class UiActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        PetRuntime.screenVisible(true)
+        PetRuntime.screenVisible(this, true)
     }
 
     override fun onStop() {
-        PetRuntime.screenVisible(false)
+        PetRuntime.screenVisible(this, false)
         super.onStop()
     }
 

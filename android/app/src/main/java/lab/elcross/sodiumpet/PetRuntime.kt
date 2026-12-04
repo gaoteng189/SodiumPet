@@ -1,5 +1,6 @@
 package lab.elcross.sodiumpet
 
+import android.app.Activity
 import android.webkit.WebView
 import org.json.JSONObject
 import java.util.Collections
@@ -17,11 +18,14 @@ object PetRuntime {
     @Volatile
     var pendingPick: String? = null
 
-    var foregroundScreens = 0
-        private set
+    private val foregroundScreens = mutableSetOf<Activity>()
 
-    fun screenVisible(visible: Boolean) {
-        foregroundScreens = (foregroundScreens + if (visible) 1 else -1).coerceAtLeast(0)
+    @Suppress("DEPRECATION")
+    fun hasScreenOn(displayId: Int): Boolean =
+        foregroundScreens.any { it.windowManager.defaultDisplay.displayId == displayId }
+
+    fun screenVisible(activity: Activity, visible: Boolean) {
+        if (visible) foregroundScreens.add(activity) else foregroundScreens.remove(activity)
         service?.refreshVisibility()
     }
 

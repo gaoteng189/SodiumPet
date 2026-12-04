@@ -118,11 +118,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        PetRuntime.screenVisible(true)
+        PetRuntime.screenVisible(this, true)
     }
 
     override fun onStop() {
-        PetRuntime.screenVisible(false)
+        PetRuntime.screenVisible(this, false)
         super.onStop()
     }
 
@@ -162,7 +162,7 @@ class MainActivity : AppCompatActivity() {
         if (destination != null && PetRuntime.engine != null) {
             pending = null
             when (destination) {
-                "start" -> moveTaskToBack(true)
+                "start" -> finish()
                 "panel", "feed" -> UiActivity.start(this, "panel", destination)
                 "chat", "storage" -> UiActivity.start(this, destination)
             }

@@ -118,12 +118,12 @@ object PetAssets {
         view.isVerticalScrollBarEnabled = false
         view.isHorizontalScrollBarEnabled = false
         view.overScrollMode = WebView.OVER_SCROLL_NEVER
+        val loader = assetLoader(context)
         view.webViewClient = object : android.webkit.WebViewClient() {
             override fun shouldInterceptRequest(
                 v: WebView,
                 request: android.webkit.WebResourceRequest
             ): WebResourceResponse? {
-                val loader = loaders.getOrPut(v) { assetLoader(context) }
                 return loader.shouldInterceptRequest(request.url)
             }
         }
@@ -141,8 +141,6 @@ object PetAssets {
             androidx.webkit.WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, false)
         }
     }
-
-    private val loaders = java.util.concurrent.ConcurrentHashMap<WebView, WebViewAssetLoader>()
 
     fun urlFor(view: String): String = "$HOST/assets/web/index.html?view=$view"
 

@@ -9,9 +9,11 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
+import android.view.Display
 import android.view.Gravity
 import android.view.WindowManager
 import android.webkit.WebView
@@ -25,9 +27,11 @@ import kotlin.math.abs
  * 前台服务：持有悬浮桌宠窗口（可交互）与气泡窗口（不可触摸）。
  * 状态、对话、事件都在桌宠窗口的引擎 WebView 里计算。
  */
-class OverlayService : Service() {
+class OverlayService : Service(), DisplayManager.DisplayListener {
 
+    private lateinit var overlayContext: Context
     private lateinit var wm: WindowManager
+    private var overlayDisplayId = Display.DEFAULT_DISPLAY
     private var overlay: PetOverlayView? = null
     private var petParams: WindowManager.LayoutParams? = null
     private var bubbleView: WebView? = null
@@ -48,12 +52,25 @@ class OverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        setupWindowManager()
+        getSystemService(DisplayManager::class.java).registerDisplayListener(this, null)
         prefs = getSharedPreferences("overlay", MODE_PRIVATE)
         edgeSnap = prefs.getBoolean("edgeSnap", true)
         scale = prefs.getFloat("scale", DEFAULT_SCALE).coerceIn(MIN_SCALE, MAX_SCALE)
         PetRuntime.service = this
         startForeground(NOTIFICATION_ID, buildNotification())
+    }
+
+    private fun setupWindowManager() {
+        // 桌宠、气泡和菜单共用桌面屏幕的窗口上下文。
+        val homeDisplay = getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        val displayContext = createDisplayContext(homeDisplay)
+        overlayContext = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            displayContext.createWindowContext(overlayType(), null)
+        } else displayContext
+        wm = overlayContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        @Suppress("DEPRECATION")
+        overlayDisplayId = wm.defaultDisplay.displayId
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -82,10 +99,10 @@ class OverlayService : Service() {
     // ---------------------------------------------------------------- 悬浮窗
 
     private fun addOverlay() {
-        val dm = resources.displayMetrics
+        val dm = overlayContext.resources.displayMetrics
         val width = scaledPixels(designWidthDp, scale)
         val height = scaledPixels(designHeightDp, scale)
-        val view = PetOverlayView(this, this)
+        val view = PetOverlayView(overlayContext, this)
         val lp = WindowManager.LayoutParams(
             width,
             height,
@@ -118,7 +135,7 @@ class OverlayService : Service() {
 
     private fun addBubbleWindow() {
         if (bubbleView != null) return
-        val view = WebView(this)
+        val view = WebView(overlayContext)
         PetAssets.setupWebView(view, this)
         view.setBackgroundColor(0x00000000)
         view.addJavascriptInterface(PetBridge(this, view, "ui"), "AndroidPet")
@@ -154,7 +171,7 @@ class OverlayService : Service() {
     }
 
     fun updateOverlayLayout(lp: WindowManager.LayoutParams, snap: Boolean) {
-        val dm = resources.displayMetrics
+        val dm = overlayContext.resources.displayMetrics
         val maxX = dm.widthPixels - lp.width
         val maxY = dm.heightPixels - lp.height
         lp.x = lp.x.coerceIn(0, maxX.coerceAtLeast(0))
@@ -175,7 +192,7 @@ class OverlayService : Service() {
     }
 
     private fun scaledPixels(designDp: Int, zoom: Float): Int {
-        val dm = resources.displayMetrics
+        val dm = overlayContext.resources.displayMetrics
         val unit = minOf(dm.density, dm.widthPixels / (designWidthDp * MAX_SCALE),
             dm.heightPixels / (designHeightDp * MAX_SCALE))
         return (designDp * unit * zoom).toInt().coerceAtLeast(1)
@@ -219,7 +236,7 @@ class OverlayService : Service() {
         if (lp != null && view != null) {
             lp.width = scaledPixels(designWidthDp, target)
             lp.height = scaledPixels(designHeightDp, target)
-            val dm = resources.displayMetrics
+            val dm = overlayContext.resources.displayMetrics
             lp.x = lp.x.coerceIn(0, (dm.widthPixels - lp.width).coerceAtLeast(0))
             lp.y = lp.y.coerceIn(0, (dm.heightPixels - lp.height).coerceAtLeast(0))
             runCatching { wm.updateViewLayout(view, lp) }
@@ -262,7 +279,7 @@ class OverlayService : Service() {
     }
 
     fun refreshVisibility() {
-        val visible = userVisible && PetRuntime.foregroundScreens == 0
+        val visible = userVisible && !PetRuntime.hasScreenOn(overlayDisplayId)
         // Keep the engine attached and measured for timers and photo capture.
         petParams?.let { lp ->
             val flags = if (visible) lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
@@ -285,7 +302,7 @@ class OverlayService : Service() {
         }
         if (overlay == null) return
         android.util.Log.i("PetMenu", "show")
-        val view = MenuOverlayView(this, this, PetUiTheme.resolve(this)) { closeMenu() }
+        val view = MenuOverlayView(overlayContext, this, PetUiTheme.resolve(overlayContext)) { closeMenu() }
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -439,7 +456,18 @@ class OverlayService : Service() {
         PetRuntime.refreshTheme()
     }
 
+    override fun onDisplayAdded(displayId: Int) {}
+    override fun onDisplayChanged(displayId: Int) {}
+    override fun onDisplayRemoved(displayId: Int) {
+        if (displayId != overlayDisplayId || overlay == null) return
+        // 多标签模拟器可能将悬浮窗分配到应用屏幕，关闭启动页时系统会移除整块屏幕。
+        removeAll()
+        setupWindowManager()
+        addOverlay()
+    }
+
     override fun onDestroy() {
+        getSystemService(DisplayManager::class.java).unregisterDisplayListener(this)
         if (PetRuntime.service === this) PetRuntime.service = null
         removeAll()
         super.onDestroy()
@@ -451,7 +479,7 @@ class OverlayService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
 
-    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+    private fun dp(v: Int): Int = (v * overlayContext.resources.displayMetrics.density).toInt()
 
     companion object {
         const val CHANNEL_ID = "overlay"
