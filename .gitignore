@@ -30,7 +30,13 @@ android/.kotlin/
 android/build/
 android/app/build/
 android/local.properties
+android/keystore.properties
+*.jks
+*.keystore
 android/app/src/main/assets/web/
 android/app/src/main/assets/skins/
 android/app/src/main/assets/lib/
 android/app/src/main/assets/stickers/
+
+# 本地编辑器配置
+.vscode/
