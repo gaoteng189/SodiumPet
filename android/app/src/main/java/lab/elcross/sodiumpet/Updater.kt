@@ -47,16 +47,10 @@ internal object Updater {
     private const val DIR = "update"
     const val AUTO_CHECK_INTERVAL_MS = PetTiming.HOUR_MS * 24
 
-    fun server(context: Context): String = prefs(context).getString("server", null)
-        ?.takeIf { it.isNotBlank() } ?: BuildConfig.UPDATE_SERVER
+    /** 更新服务器地址与口令编译进 APK，界面上不提供修改入口。 */
+    fun server(): String = BuildConfig.UPDATE_SERVER.trimEnd('/')
 
-    fun setServer(context: Context, value: String) =
-        prefs(context).edit().putString("server", value.trim().trimEnd('/')).apply()
-
-    fun token(context: Context): String = prefs(context).getString("token", null)
-        ?.takeIf { it.isNotBlank() } ?: BuildConfig.UPDATE_TOKEN
-
-    fun setToken(context: Context, value: String) = prefs(context).edit().putString("token", value.trim()).apply()
+    private fun token(): String = BuildConfig.UPDATE_TOKEN
 
     fun autoCheck(context: Context): Boolean = prefs(context).getBoolean("autoCheck", true)
 
@@ -71,10 +65,10 @@ internal object Updater {
     /** 在后台线程请求清单；没有新版本时返回 null，失败时带上错误文案。 */
     fun check(context: Context, onResult: (UpdateInfo?, String?) -> Unit) {
         val app = context.applicationContext
-        val base = server(app)
-        val token = token(app)
+        val base = server()
+        val secret = token()
         Thread {
-            val result = runCatching { fetch(app, base, token) }
+            val result = runCatching { fetch(app, base, secret) }
             result.onSuccess { prefs(app).edit().putLong("lastCheck", System.currentTimeMillis()).apply() }
             post { result.fold({ onResult(it, null) }, { onResult(null, it.message ?: it.javaClass.simpleName) }) }
         }.start()

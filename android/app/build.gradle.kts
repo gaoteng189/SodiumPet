@@ -28,6 +28,10 @@ val updateServer = providers.gradleProperty("updateServer").orElse(providers.env
     .getOrElse("http://154.40.44.223:38733")
 val updateToken = providers.gradleProperty("updateToken").orElse(providers.environmentVariable("UPDATE_TOKEN"))
     .getOrElse(localProps.getProperty("updateToken", ""))
+val buildingRelease = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
+if (buildingRelease && updateToken.isBlank()) {
+    logger.warn("警告：没有配置 UPDATE_TOKEN / local.properties 的 updateToken，打出来的包无法通过更新服务器鉴权")
+}
 
 val petAssets = tasks.register<Sync>("preparePetAssets") {
     from(rootProject.file("../assets")) { include("skins/**", "stickers/**") }

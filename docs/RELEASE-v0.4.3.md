@@ -23,7 +23,8 @@
 ## 变更
 
 - 更新密码不打进仓库：本地构建读 `android/local.properties` 的 `updateToken`，
-  CI 构建读 `UPDATE_TOKEN` secret；都没配时客户端留空，可在设置页手动填。
+  CI 构建读 `UPDATE_TOKEN` secret，编译后写进 `BuildConfig`，应用内不提供修改入口。
+- 更新服务器地址同样编译进 APK，避免用户被引导到第三方更新源。
 - `PetTiming` 增加 `HOUR_MS`，更新检查间隔不再写魔法数字。
 
 ## 安装

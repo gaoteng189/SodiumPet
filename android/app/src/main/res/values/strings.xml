@@ -404,10 +404,7 @@
     <string name="update_current_fmt">当前版本 %s</string>
     <string name="update_auto">启动时自动检查更新</string>
     <string name="update_check">检查更新</string>
-    <string name="update_server">更新服务器</string>
-    <string name="update_token">访问密码</string>
-    <string name="update_token_saved">已保存，留空表示不修改</string>
-    <string name="update_hint">服务器只提供版本信息，安装包从 123 云盘直链下载。</string>
+    <string name="update_hint">更新地址与访问口令已内置在应用里，联网后直接检查更新即可。</string>
     <string name="update_checking">正在检查更新…</string>
     <string name="update_latest">已是最新版本</string>
     <string name="update_failed_fmt">更新失败：%s</string>

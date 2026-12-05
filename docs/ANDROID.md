@@ -65,7 +65,10 @@ APK 位于 `android/app/build/outputs/apk/debug/app-debug.apk`。已有本地签
 
 - 版本清单由自建更新服务器提供（默认 `http://154.40.44.223:38733`），安装包优先从 123 云盘直链下载，
   直链失效时回落到服务器镜像；下载完按清单里的 `sha256` 校验，校验不过不会拉起安装。
-- 入口：设置 → 更新（可改服务器地址、访问密码、关掉自动检查）；启动页发现新版本时会多出一个提示按钮。
+- **服务器地址与访问口令编译进 APK**（`BuildConfig.UPDATE_SERVER` / `UPDATE_TOKEN`），
+  应用内不提供修改入口，避免用户被引导到第三方更新源。要改地址只能重新构建：
+  本地读 `android/local.properties` 的 `updateToken`，CI 读 `UPDATE_TOKEN` secret。
+- 入口：设置 → 更新（当前版本、检查更新、关掉自动检查）；启动页发现新版本时会多出一个提示按钮。
 - 安装包地址写在清单的 `url` 里，由发版脚本从 123 云盘现取：
   脚本会确保云盘 `sodiumpet` 目录存在并开启「直链空间」，上传 APK 后取
   `https://<uid>.cdn.123clouddisk.com/<uid>/sodiumpet/SodiumPet-<版本>-android.apk` 这种稳定直链
