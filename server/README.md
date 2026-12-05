@@ -101,8 +101,12 @@ SP_UPDATE_TOKEN='<口令>' npm run update:publish
 
 | 变量 | 用途 |
 | --- | --- |
-| `PAN123_CLIENT_ID` / `PAN123_CLIENT_SECRET` | 开放平台应用的 client_id / client_secret |
+| `PAN123_CLIENT_ID` / `PAN123_CLIENT_SECRET` | 开放平台应用的 clientID / clientSecret |
 | `PAN123_PARENT_ID` | 目标目录 id（`0` 为根目录，没有就传根目录再按文件名找） |
+| `PAN123_TOKEN` | 可选，直接给 access_token，跳过申请接口 |
+
+`access_token` 接口有频率限制，所以脚本会把 token 连同 `expiredAt` 缓存到 `.123-token.json`
+（已 gitignore），到期前 5 分钟才重新申请；也可以先用 `PAN123_TOKEN` 顶一段时间。
 
 也可以在 `android/local.properties`（已在 `.gitignore` 里）写同义的小写键，
 本机发版就不用每次导出环境变量：
@@ -111,9 +115,11 @@ SP_UPDATE_TOKEN='<口令>' npm run update:publish
 pan123ClientId=...
 pan123ClientSecret=...
 pan123ParentId=44846618
+pan123Token=...
 ```
 
-用的是这几个接口：`/api/v1/access_token` 换 token、`/api/v2/file/list` 找同名文件、
+用的是这几个接口：`/api/v1/access_token` 换 token（body 字段是 `clientID` / `clientSecret`）、
+`/api/v2/file/list` 找同名文件、
 `/upload/v1/file/create` + `get_upload_url` + `PUT` + `upload_complete` 上传（命中秒传会跳过）、
 `/api/v1/file/download_info` 取直链。实现在 [scripts/pan123.mjs](../scripts/pan123.mjs)。
 判断「是不是同一个包」用的是 123 返回的 `etag`（即 md5）与本地 APK 的 md5，比大小更可靠。

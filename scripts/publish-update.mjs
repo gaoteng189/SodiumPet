@@ -14,10 +14,11 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
-import { fetchDownloadUrl, fetchToken, findFile, probe, uploadFile } from './pan123.mjs'
+import { fetchDownloadUrl, findFile, probe, resolveToken, uploadFile } from './pan123.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const LINK_LOG = join(root, '.123-links.jsonl')
+const TOKEN_CACHE = join(root, '.123-token.json')
 
 function arg(name, fallback = '') {
   const index = process.argv.indexOf(`--${name}`)
@@ -100,8 +101,13 @@ async function resolveFrom123(apk, fileName) {
   const clientSecret = arg('client-secret', process.env.PAN123_CLIENT_SECRET || props.pan123ClientSecret || '')
   if (!clientId || !clientSecret) throw new Error('缺少 PAN123_CLIENT_ID / PAN123_CLIENT_SECRET')
   const folder = arg('folder', process.env.PAN123_PARENT_ID || props.pan123ParentId || '0')
-
-  const token = await fetchToken(clientId, clientSecret)
+  // access_token 有调用频率限制，缓存到本地文件复用；也可以直接用 PAN123_TOKEN 跳过申请
+  const token = await resolveToken({
+    clientId,
+    clientSecret,
+    token: arg('pan-token', process.env.PAN123_TOKEN || props.pan123Token || ''),
+    cacheFile: TOKEN_CACHE,
+  })
   const etag = createHash('md5').update(readFileSync(apk)).digest('hex')
   const existing = await findFile(token, folder, fileName)
   if (existing) {

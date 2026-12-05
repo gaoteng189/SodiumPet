@@ -1,6 +1,9 @@
-# SodiumPet v0.4.2
+# SodiumPet v0.4.3
 
-新增在线更新：应用内检查版本、下载、校验并安装，配一个自建的更新服务器。
+新增在线更新：应用内检查版本、下载、校验并安装，配一个自建的更新服务器；
+弹窗改成与长按菜单同一套自绘卡片。
+
+> v0.4.2 只在自己的更新服务器上跑过联调，没有对外发布，这次的 0.4.3 是第一个带在线更新的正式包。
 
 ## 新增
 
@@ -12,6 +15,11 @@
 - **发版工具**：`npm run update:publish`，一条命令上传 APK、算哈希、写清单；加 `--123` 自动
   上传到 123 云盘并取直链，直链先校验（默认比大小，`--verify-full` 比 sha256）再写进清单。
 
+## 界面
+
+- 检查到新版本的提示与下载进度都改成自绘悬浮卡片（与长按菜单同一套 `PetChoiceMenu`），
+  不再出现系统样式的 `AlertDialog`；强制更新时卡片不可关闭。
+
 ## 变更
 
 - 更新密码不打进仓库：本地构建读 `android/local.properties` 的 `updateToken`，
@@ -20,7 +28,7 @@
 
 ## 安装
 
-- 下载 `SodiumPet-0.4.2-android.apk`，覆盖安装即可保留存档（同一 `CN=SodiumPet` 签名）。
+- 下载 `SodiumPet-0.4.3-android.apk`，覆盖安装即可保留存档（同一 `CN=SodiumPet` 签名）。
   最低 Android 8.0（API 26），targetSdk 35。
 - 首次用应用内更新，系统会要求允许「安装未知应用」；授权后回来再点一次「下载并安装」即可。
 - 桌面版请看上游 [Tian-XiaRi/SodiumPet](https://github.com/Tian-XiaRi/SodiumPet)。

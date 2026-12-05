@@ -2,7 +2,6 @@ package lab.elcross.sodiumpet
 
 import android.Manifest
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -14,10 +13,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -292,49 +287,31 @@ internal class UpdateFlow(private val activity: Activity) {
 
     fun prompt(info: UpdateInfo) {
         if (activity.isFinishing || activity.isDestroyed) return
-        val lines = buildList {
+        val body = buildList {
             add(activity.s(R.string.update_available_fmt, info.versionName))
             if (Updater.sizeText(info.size).isNotEmpty()) add(activity.s(R.string.update_size_fmt, Updater.sizeText(info.size)))
             if (info.notes.isNotBlank()) add(info.notes.trim())
+        }.joinToString("\n\n")
+        val actions = if (info.mandatory) listOf(activity.s(R.string.update_download))
+        else listOf(activity.s(R.string.update_download), activity.s(R.string.update_later))
+        PetChoiceMenu.show(activity, activity.s(R.string.update_dialog_title), actions,
+            message = body, cancelable = !info.mandatory) { index ->
+            if (index == 0) download(info)
         }
-        AlertDialog.Builder(activity)
-            .setTitle(activity.s(R.string.update_dialog_title))
-            .setMessage(lines.joinToString("\n\n"))
-            .setNegativeButton(if (info.mandatory) null else activity.s(R.string.update_later), null)
-            .setPositiveButton(activity.s(R.string.update_download)) { _, _ -> download(info) }
-            .setCancelable(!info.mandatory)
-            .show()
     }
 
     private fun download(info: UpdateInfo) {
-        val bar = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }
-        val label = TextView(activity).apply {
-            text = activity.s(R.string.update_downloading_fmt, 0)
-            setPadding(0, dp(12), 0, 0)
-        }
-        val body = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(16), dp(24), 0)
-            addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            addView(label)
-        }
-        val dialog = AlertDialog.Builder(activity)
-            .setTitle(activity.s(R.string.update_dialog_title))
-            .setView(body)
-            .setCancelable(false)
-            .create()
-        dialog.show()
+        val sheet = PetChoiceMenu.show(activity, activity.s(R.string.update_dialog_title), emptyList(),
+            message = activity.s(R.string.update_downloading_fmt, 0), progress = true, cancelable = false)
         Updater.download(activity, info, onProgress = { percent ->
-            bar.progress = percent
-            if (!activity.isFinishing) label.text = activity.s(R.string.update_downloading_fmt, percent)
+            sheet.progress?.progress = percent
+            if (!activity.isFinishing) sheet.message?.text = activity.s(R.string.update_downloading_fmt, percent)
         }, onDone = { apk ->
-            if (!activity.isFinishing) dialog.dismiss()
+            if (!activity.isFinishing) sheet.dismiss()
             if (!Updater.install(activity, apk)) Updater.notifyReady(activity, info, apk)
         }, onError = { error ->
-            if (!activity.isFinishing) dialog.dismiss()
+            if (!activity.isFinishing) sheet.dismiss()
             Toast.makeText(activity, activity.s(R.string.update_failed_fmt, error.message ?: ""), Toast.LENGTH_LONG).show()
         })
     }
-
-    private fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()
 }

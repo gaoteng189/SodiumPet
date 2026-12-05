@@ -1,5 +1,6 @@
 package lab.elcross.sodiumpet
 
+import android.app.Activity
 import android.app.Dialog
 import android.content.res.ColorStateList
 import android.graphics.Canvas
@@ -20,6 +21,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
@@ -28,16 +30,26 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import kotlin.math.roundToInt
 
+/** 自绘弹层的句柄：需要边下边更新进度时，用它的 `message` / `progress` 改内容。 */
+internal class PetChoiceSheet(val dialog: Dialog, val message: TextView?, val progress: ProgressBar?) {
+    fun dismiss() {
+        if (dialog.isShowing) dialog.dismiss()
+    }
+}
+
 /** A themed sheet shared by action menus, single-choice pickers and read-only lists. */
 internal object PetChoiceMenu {
     fun show(
-        activity: UiActivity,
+        activity: Activity,
         title: String,
         items: List<String>,
         selected: Int? = null,
         confirmLabel: String? = null,
+        message: String? = null,
+        progress: Boolean = false,
+        cancelable: Boolean = true,
         onPick: ((Int) -> Unit)? = null
-    ) {
+    ): PetChoiceSheet {
         val colors = PetUiTheme.resolve(activity)
         fun dp(value: Int) = (activity.resources.displayMetrics.density * value).roundToInt()
         fun shape(color: Int, radius: Int) = GradientDrawable().apply {
@@ -60,7 +72,7 @@ internal object PetChoiceMenu {
         if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
 
         val root = FrameLayout(activity).apply {
-            setOnClickListener { dialog.cancel() }
+            setOnClickListener { if (cancelable) dialog.cancel() }
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -102,7 +114,7 @@ internal object PetChoiceMenu {
         }
         ViewCompat.setAccessibilityHeading(heading, true)
         header.addView(heading, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        header.addView(object : View(activity) {
+        if (cancelable) header.addView(object : View(activity) {
             private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = colors.onVariant
                 strokeWidth = dp(2).toFloat()
@@ -122,6 +134,31 @@ internal object PetChoiceMenu {
             isFocusable = true
             setOnClickListener { dialog.cancel() }
         }, LinearLayout.LayoutParams(dp(48), dp(48)))
+
+        val content = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), 0, dp(14), dp(6))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val messageView = message?.takeIf { it.isNotBlank() }?.let { text ->
+            TextView(activity).apply {
+                this.text = text
+                textSize = 14f
+                setTextColor(colors.onVariant)
+                setLineSpacing(dp(3).toFloat(), 1f)
+                setPadding(0, 0, 0, dp(8))
+                content.addView(this, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            }
+        }
+        val progressView = if (progress) {
+            ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply {
+                max = 100
+                progressTintList = ColorStateList.valueOf(colors.accent)
+                contentDescription = title
+                content.addView(this, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(6) })
+            }
+        } else null
+        if (content.childCount > 0) sheet.addView(content)
 
         val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(activity).apply { addView(rows) }
@@ -204,6 +241,7 @@ internal object PetChoiceMenu {
             sheet.addView(confirm, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
         }
         dialog.setContentView(root)
+        dialog.setCancelable(cancelable)
         window.setLayout(MATCH_PARENT, MATCH_PARENT)
         dialog.show()
         choice?.let { index -> scroll.post {
@@ -213,5 +251,6 @@ internal object PetChoiceMenu {
         sheet.translationY = dp(16).toFloat()
         sheet.alpha = 0f
         sheet.animate().alpha(1f).translationY(0f).setDuration(160).setInterpolator(DecelerateInterpolator()).start()
+        return PetChoiceSheet(dialog, messageView, progressView)
     }
 }

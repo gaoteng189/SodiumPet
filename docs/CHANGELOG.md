@@ -3,19 +3,21 @@
 > 本文件同时记录上游桌面版历史与**本仓库 Android 移动端**版本。
 > `v0.3.0` 起为本仓库（移动端）发布，`v0.2.x` 及更早的 `Mxx` 条目来自上游 `Tian-XiaRi/SodiumPet`。
 
-## v0.4.2（Android：在线更新 + 更新服务器）
+## v0.4.3（Android：在线更新 + 更新服务器 + 自绘弹窗）
 
 - **在线更新**：设置新增「更新」页，可检查版本、下载、校验 `sha256` 并拉起系统安装；
   启动页自动检查（每天最多一次），发现新版本时多出一个提示按钮
 - **更新服务器**：新增 `server/`，Python 标准库实现的清单 + 镜像服务，部署在 38733 端口，
   口令鉴权、失败限流、支持 `Range` 断点续传；下载源优先 123 云盘直链，失效自动回落镜像
+- **自绘弹窗**：检查到新版本、下载进度都用与长按菜单同一套 `PetChoiceMenu` 悬浮卡片，
+  不再出现系统 `AlertDialog`；`PetChoiceMenu` 新增 `message` / `progress` / `cancelable` 参数
 - **发版工具**：`scripts/publish-update.mjs` 一条命令上传 APK 并写清单；加 `--123` 会自动
   上传到 123 云盘并取直链（`scripts/pan123.mjs` 走开放平台接口），取到后先校验
   （默认比大小，`--verify-full` 比 `sha256`）再落清单，直链过期重跑即可刷新
 - CI：打 tag 后自动推送到更新服务器（需要 `UPDATE_TOKEN` secret），
   `secrets` 不能写在 `steps.if` 里，改用 job 级 `env` 判断
 - 英文界面补齐到更新相关文案，`PetTiming` 增加 `HOUR_MS`
-- 版本号 0.4.2（versionCode 8）
+- 版本号 0.4.3（versionCode 9）
 
 ## v0.4.1（Android：本地音乐 / 歌词浮窗 / 编辑模式 / MOD）
 

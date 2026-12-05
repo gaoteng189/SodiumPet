@@ -6,7 +6,7 @@
  * 只从环境变量或命令行传入，不要写进仓库。
  */
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 const BASE = 'https://open-api.123pan.com'
 const PLATFORM = 'open_platform'
 const UPLOAD_POLL_TIMES = 60
@@ -52,13 +52,69 @@ async function call(path, { method = 'GET', token = '', body } = {}) {
 }
 
 export async function fetchToken(clientId, clientSecret) {
+  // 字段名按官方文档是 clientID / clientSecret（大小写敏感），不要写成 client_id
   const data = await call('/api/v1/access_token', {
     method: 'POST',
-    body: { client_id: clientId, client_secret: clientSecret },
+    body: { clientID: clientId, clientSecret: clientSecret },
   })
   const token = data.accessToken || data.token
-  if (!token) throw new Error('access_token 没有返回 token，检查 client_id / client_secret')
-  return token
+  if (!token) throw new Error('access_token 没有返回 token，检查 clientID / clientSecret')
+  const expiredAt = data.expiredAt ?? data.expired_at ?? ''
+  return { token, expiredAt: expiredAt === '' ? '' : String(expiredAt) }
+}
+
+/** `expiredAt` 可能是秒/毫秒时间戳，也可能是 `2026-12-05 18:00:00` 这种字符串。 */
+function parseExpiredAt(value) {
+  if (value === undefined || value === null || value === '') return 0
+  const raw = String(value).trim()
+  if (/^\d+$/.test(raw)) {
+    const n = Number(raw)
+    return n < 1e11 ? n * 1000 : n
+  }
+  const iso = raw.includes('T') ? raw : raw.replace(' ', 'T')
+  const parsed = Date.parse(iso)
+  return Number.isNaN(parsed) ? 0 : parsed
+}
+
+function readTokenCache(file) {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+function writeTokenCache(file, payload) {
+  try {
+    writeFileSync(file, JSON.stringify(payload, null, 2), 'utf8')
+  } catch {
+    // 缓存写不进去不影响本次发版
+  }
+}
+
+const CACHE_GRACE_MS = 5 * 60 * 1000
+const CACHE_FALLBACK_MS = 10 * 60 * 1000
+
+/**
+ * 取 access_token：显式 token > 本地缓存 > 重新申请。
+ * 申请接口有频率限制，所以缓存到文件，在 expiredAt 之前复用。
+ */
+export async function resolveToken({ clientId, clientSecret, token = '', cacheFile = '' }) {
+  if (token) return token
+  if (cacheFile) {
+    const cached = readTokenCache(cacheFile)
+    if (cached?.token && cached.clientID === clientId) {
+      const expiry = parseExpiredAt(cached.expiredAt)
+      const acquiredAt = parseExpiredAt(cached.obtainedAt)
+      const deadline = expiry || (acquiredAt ? acquiredAt + CACHE_FALLBACK_MS : 0)
+      if (deadline - Date.now() > CACHE_GRACE_MS) return cached.token
+    }
+  }
+  const fresh = await fetchToken(clientId, clientSecret)
+  if (cacheFile) {
+    writeTokenCache(cacheFile, { ...fresh, clientID: clientId, obtainedAt: new Date().toISOString() })
+  }
+  return fresh.token
 }
 
 /** 列目录；123 的分页是游标式的，`next` 为空或 `-1` 表示结束。 */
