@@ -173,6 +173,16 @@ class NativeSettings(private val activity: UiActivity) {
         toggle("视线跟随触点", cfg.optBoolean("eyeFollow")) { update("eyeFollow", it) }
         toggle("随机事件（遇水等）", cfg.optBoolean("eventsEnabled", true)) { update("eventsEnabled", it) }
         toggle("饿了自动买东西", cfg.optBoolean("autoBuy")) { update("autoBuy", it) }
+        page.section("音乐与歌词")
+        toggle("歌词浮窗", cfg.optBoolean("lyricEnabled", false)) { enabled ->
+            val service = PetRuntime.service
+            if (service == null) {
+                update("lyricEnabled", enabled)
+                message("启动桌宠后生效")
+            } else update("lyricEnabled", enabled)
+        }
+        page.button("歌词浮窗样式") { activity.navigate("editor", "lyric") }
+        page.button("本地音乐") { activity.navigate("music") }
         page.section("作息")
         for ((label, key, initial) in listOf(Triple("睡觉时间", "sleepAt", "23:30"), Triple("起床时间", "wakeAt", "07:30"))) {
             val value = cfg.optString(key, initial)
@@ -258,6 +268,9 @@ class NativeSettings(private val activity: UiActivity) {
             }, 2000, (birthday.substringBefore('-').toIntOrNull() ?: 1) - 1, birthday.substringAfter('-').toIntOrNull() ?: 1).show()
         }
         page.text("生日每 30 天可修改一次。")
+        page.section("扩展")
+        page.button("MOD 管理") { activity.navigate("mods") }
+        page.text("MOD 可以新增或覆盖物品与活动，停用后立即失效。")
     }
 
     private fun ai() {

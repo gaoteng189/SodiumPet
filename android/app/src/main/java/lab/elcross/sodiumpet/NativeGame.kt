@@ -35,12 +35,18 @@ object NativeGame {
         private set
     lateinit var config: JSONObject
         private set
+    /** catalog.json 覆盖后、MOD 叠加前的快照，供编辑模式写回完整列表 */
+    private var base: JSONObject = JSONObject()
+    val baseItems get() = base.getJSONArray("items").rows()
+    val baseJobs get() = base.getJSONArray("jobs").rows()
     lateinit var profiles: JSONArray
         private set
     lateinit var activeProfile: String
         private set
     var onConfigChanged: (() -> Unit)? = null
     var onMessage: ((String) -> Unit)? = null
+    /** 加载失败的 MOD：文件名 → 原因 */
+    val modErrors = linkedMapOf<String, String>()
     private var savedAt = 0L
     private var lastSchedule = ""
     private var nextBark = 0L
@@ -98,18 +104,39 @@ object NativeGame {
         flush()
     }
 
+    fun isReady(): Boolean = ::state.isInitialized
+
     fun reloadCatalog() {
         catalog = JSONObject(defaults.toString())
         val user = File(home, "catalog.json")
         if (user.isFile) runCatching { JSONObject(user.readText()) }.getOrNull()?.let { overrides ->
-            for (key in overrides.keys()) {
-                if (key in listOf("items","jobs") && (overrides.optJSONArray(key)?.length() ?: 0) == 0) continue
-                if (key in listOf("items","jobs","levels","customEvents","periodic","periodicSchemes")) catalog.put(key, overrides[key])
+            for (key in listOf("items", "jobs", "levels", "customEvents", "periodic", "periodicSchemes")) {
+                if (!overrides.has(key)) continue
+                if (key in listOf("items", "jobs") && (overrides.optJSONArray(key)?.length() ?: 0) == 0) continue
+                catalog.put(key, overrides[key])
+            }
+            for ((key, removeKey) in mapOf("items" to "removeItems", "jobs" to "removeJobs")) {
+                val removed = overrides.optJSONArray(removeKey) ?: continue
+                val ids = (0 until removed.length()).map { removed.optString(it) }.toSet()
+                catalog.put(key, JSONArray(catalog.getJSONArray(key).rows().filterNot { it.optString("id") in ids }))
             }
         }
-        val mods = File(home, "mods").listFiles()?.filter { it.extension == "json" }?.sortedBy { it.name } ?: return
+        base = JSONObject(catalog.toString())
+        modErrors.clear()
+        val mods = File(home, "mods").listFiles()
+            ?.filter { it.isFile && it.extension.equals("json", true) }
+            ?.sortedBy { it.name } ?: return
         for (file in mods) {
-            val mod = runCatching { JSONObject(file.readText()) }.getOrNull() ?: continue
+            val mod = runCatching { JSONObject(file.readText()) }.getOrNull()
+            if (mod == null) {
+                modErrors[file.name] = "不是有效的 JSON 对象"
+                continue
+            }
+            val reason = validateMod(mod)
+            if (reason != null) {
+                modErrors[file.name] = reason
+                continue
+            }
             for ((key, remove) in mapOf("items" to "removeItems", "jobs" to "removeJobs")) {
                 val records = catalog.getJSONArray(key).rows().associateByTo(linkedMapOf()) { it.optString("id") }
                 val removed = mod.optJSONArray(remove)
@@ -122,6 +149,28 @@ object NativeGame {
                 if (records.isNotEmpty()) catalog.put(key, JSONArray(records.values.toList()))
             }
         }
+    }
+
+    /** MOD 结构校验：返回 null 表示通过，否则是给用户看的原因 */
+    fun validateMod(mod: JSONObject): String? {
+        for (key in listOf("items", "jobs")) {
+            if (!mod.has(key)) continue
+            val entries = mod.optJSONArray(key) ?: return "$key 需要数组"
+            for (i in 0 until entries.length()) {
+                val entry = entries.optJSONObject(i) ?: return "$key 第 ${i + 1} 项不是对象"
+                if (entry.optString("id").isBlank()) return "$key 第 ${i + 1} 项缺少 id"
+                if (entry.optString("name").isBlank()) return "$key 第 ${i + 1} 项缺少 name"
+            }
+        }
+        for (key in listOf("removeItems", "removeJobs")) {
+            if (!mod.has(key)) continue
+            val entries = mod.optJSONArray(key) ?: return "$key 需要字符串数组"
+            for (i in 0 until entries.length()) {
+                if (entries.opt(i) !is String) return "$key 需要字符串数组"
+            }
+        }
+        if (mod.has("levels") && mod.opt("levels") !is JSONObject) return "levels 需要对象"
+        return null
     }
 
     private fun profile(id: String, name: String, skin: String) = JSONObject()

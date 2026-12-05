@@ -59,6 +59,9 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
     private var activeSkin = ""
     private var menuView: MenuOverlayView? = null
     private var menuParams: WindowManager.LayoutParams? = null
+    private var lyricView: LyricOverlayView? = null
+    private var lyricParams: WindowManager.LayoutParams? = null
+    private var musicListener: (() -> Unit)? = null
     private val bubbleWidthDp = 280
     private val bubbleHeightDp = 150
 
@@ -73,6 +76,10 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
         startForeground(NOTIFICATION_ID, buildNotification())
         NativeGame.onConfigChanged = ::applyConfig
         NativeGame.onMessage = ::say
+        PetMusic.init(this)
+        val listener: () -> Unit = { handler.post { refreshLyric() } }
+        musicListener = listener
+        PetMusic.addListener(listener)
         applyConfig()
         handler.post(heartbeat)
     }
@@ -266,7 +273,87 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
             activeSkin = skin
             overlay?.avatar?.load(skin)
         }
+        if (cfg.optBoolean("lyricEnabled", false)) ensureLyric() else removeLyric()
+        if (lyricView != null) {
+            applyLyricStyle()
+            refreshLyric()
+        }
         refreshVisibility()
+    }
+
+    // ---------------------------------------------------------------- 歌词浮窗
+
+    fun toggleLyric() {
+        val enabled = !NativeGame.config.optBoolean("lyricEnabled", false)
+        NativeGame.configure(JSONObject().put("lyricEnabled", enabled))
+        Toast.makeText(this, if (enabled) "歌词浮窗已开启" else "歌词浮窗已关闭", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun ensureLyric() {
+        if (lyricView != null) {
+            applyLyricStyle()
+            refreshLyric()
+            return
+        }
+        val dm = overlayContext.resources.displayMetrics
+        val view = LyricOverlayView(
+            overlayContext,
+            onClose = { NativeGame.configure(JSONObject().put("lyricEnabled", false)) },
+            onTap = { PetMusic.toggle() },
+            onDrag = { dx, dy, finished -> dragLyric(dx, dy, finished) }
+        )
+        val lp = WindowManager.LayoutParams(
+            (dm.widthPixels - dp(24)).coerceAtLeast(dp(160)),
+            dp(58),
+            overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = prefs.getInt("lyricX", dp(12)).coerceIn(0, (dm.widthPixels - width).coerceAtLeast(0))
+            y = prefs.getInt("lyricY", dm.heightPixels / 3).coerceIn(0, (dm.heightPixels - height).coerceAtLeast(0))
+        }
+        if (runCatching { wm.addView(view, lp) }.isFailure) return
+        lyricView = view
+        lyricParams = lp
+        applyLyricStyle()
+        refreshLyric()
+    }
+
+    private fun applyLyricStyle() {
+        val view = lyricView ?: return
+        val cfg = NativeGame.config
+        view.applyStyle(
+            parseCssColor(cfg.optString("lyricBg"), 0x8C10141E.toInt()),
+            parseCssColor(cfg.optString("lyricColor"), android.graphics.Color.WHITE),
+            parseCssColor(cfg.optString("lyricOutline"), android.graphics.Color.BLACK),
+            cfg.optDouble("lyricSize", 20.0).toFloat()
+        )
+    }
+
+    private fun refreshLyric() {
+        lyricView?.setLine(PetMusic.displayLine())
+    }
+
+    private fun dragLyric(dx: Int, dy: Int, finished: Boolean) {
+        val lp = lyricParams ?: return
+        val view = lyricView ?: return
+        val dm = overlayContext.resources.displayMetrics
+        if (dx != 0 || dy != 0) {
+            lp.x = (lp.x + dx).coerceIn(0, (dm.widthPixels - lp.width).coerceAtLeast(0))
+            lp.y = (lp.y + dy).coerceIn(0, (dm.heightPixels - lp.height).coerceAtLeast(0))
+            runCatching { wm.updateViewLayout(view, lp) }
+        }
+        if (finished) prefs.edit().putInt("lyricX", lp.x).putInt("lyricY", lp.y).apply()
+    }
+
+    private fun removeLyric() {
+        val view = lyricView ?: return
+        lyricView = null
+        lyricParams = null
+        runCatching { wm.removeView(view) }
     }
 
     fun say(message: String) {
@@ -372,6 +459,7 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
 
     private fun removeAll() {
         closeMenu()
+        removeLyric()
         overlay?.let { view ->
             view.avatar.release()
             runCatching { wm.removeView(view) }
@@ -455,6 +543,9 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
         handler.removeCallbacksAndMessages(null)
         NativeGame.onMessage = null
         NativeGame.onConfigChanged = null
+        musicListener?.let { PetMusic.removeListener(it) }
+        musicListener = null
+        PetMusic.release()
         NativeGame.stop()
         getSystemService(DisplayManager::class.java).unregisterDisplayListener(this)
         if (PetRuntime.service === this) PetRuntime.service = null

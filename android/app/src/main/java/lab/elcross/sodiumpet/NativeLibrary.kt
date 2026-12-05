@@ -3,7 +3,6 @@ package lab.elcross.sodiumpet
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.BitmapFactory
-import android.media.MediaPlayer
 import android.webkit.MimeTypeMap
 import android.widget.EditText
 import android.widget.ImageView
@@ -14,7 +13,6 @@ import org.json.JSONObject
 import java.io.File
 
 class NativeLibrary(private val activity: UiActivity) {
-    private var player: MediaPlayer? = null
     private var favorites = false
     private lateinit var page: NativePage
 
@@ -22,8 +20,6 @@ class NativeLibrary(private val activity: UiActivity) {
         this.page = page
         when (route) {
             "photos" -> photos()
-            "editor" -> editor()
-            "music" -> music()
             else -> files()
         }
     }
@@ -122,47 +118,4 @@ class NativeLibrary(private val activity: UiActivity) {
         if (workspace.isNotEmpty()) page.section("工作区")
         for (target in workspace) page.button(target.name) { open(target) }
     }
-    private fun editor() {
-        val target = File(NativeGame.home,"catalog.json")
-        page.section("自定义养成数据")
-        val input = EditText(activity).apply {
-            gravity = android.view.Gravity.TOP
-            setTextColor(page.colors.onSurface)
-            minLines = 8
-            setText(if (target.isFile) target.readText() else "{}")
-        }
-        page.body.addView(input)
-        page.button("保存并应用") {
-            runCatching {
-                val catalog = JSONObject(input.text.toString())
-                for (key in listOf("items","jobs")) if (catalog.has(key)) require(catalog.getJSONArray(key).rows().all { it.optString("id").isNotBlank() })
-                val atomic = android.util.AtomicFile(target)
-                val out = atomic.startWrite()
-                try { out.write(catalog.toString(2).toByteArray()); atomic.finishWrite(out) }
-                catch (e: Exception) { atomic.failWrite(out); throw e }
-                NativeGame.reloadCatalog()
-            }.onSuccess { activity.toast("已保存") }.onFailure { activity.toast("请检查 JSON 格式和条目 ID") }
-        }
-    }
-    private fun music() {
-        page.button("导入音频") { activity.pick("audio") }
-        val tracks = list("files").mapNotNull { file("files",it.optString("name")) }
-            .filter { it.extension.lowercase() in setOf("mp3","m4a","aac","wav","ogg","flac") }
-        if (tracks.isEmpty()) page.text("导入音频后即可播放")
-        for (track in tracks) page.button(track.nameWithoutExtension) {
-            close()
-            runCatching {
-                player = MediaPlayer().apply {
-                    setDataSource(track.path)
-                    setOnPreparedListener { it.start() }
-                    setOnErrorListener { _,_,_ -> activity.toast("播放失败"); true }
-                    prepareAsync()
-                }
-            }.onFailure { activity.toast("播放失败") }
-        }
-        if (tracks.isNotEmpty()) page.button("暂停 / 继续") {
-            player?.let { runCatching { if (it.isPlaying) it.pause() else it.start() } }
-        }
-    }
-    fun close() { player?.release(); player = null }
 }

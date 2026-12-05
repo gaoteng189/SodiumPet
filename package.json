@@ -1,6 +1,6 @@
-{
+﻿{
   "name": "xiaona-pet",
-  "version": "0.3.1",
+  "version": "0.4.1",
   "private": true,
   "description": "小钠 · 化学元素拟人 Live2D 桌宠（Windows / Linux / macOS）",
   "main": "out/main/index.js",

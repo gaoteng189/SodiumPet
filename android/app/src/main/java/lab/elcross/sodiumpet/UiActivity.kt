@@ -16,8 +16,9 @@ import androidx.core.view.GravityCompat
 import androidx.activity.result.contract.ActivityResultContracts
 
 class UiActivity : AppCompatActivity() {
-    private val labels = linkedMapOf("panel" to "面板", "feed" to "投喂", "interact" to "互动", "shop" to "试剂店", "photos" to "图库",
-        "chat" to "聊天", "storage" to "资料库", "detail" to "角色详情", "settings" to "设置")
+    private val labels = linkedMapOf("panel" to "面板", "feed" to "投喂", "interact" to "互动", "chat" to "聊天",
+        "music" to "本地音乐", "shop" to "试剂店", "photos" to "图库", "storage" to "资料库", "detail" to "角色详情",
+        "editor" to "编辑模式", "mods" to "MOD 管理", "settings" to "设置")
     private lateinit var drawer: DrawerLayout
     private lateinit var scroll: ScrollView
     private lateinit var page: NativePage
@@ -26,6 +27,9 @@ class UiActivity : AppCompatActivity() {
     private lateinit var games: NativeGamePages
     private lateinit var library: NativeLibrary
     private lateinit var chat: NativeChat
+    private lateinit var music: NativeMusic
+    private lateinit var editor: NativeEditor
+    private lateinit var mods: NativeMods
     private var route = "panel"
     private var argument = ""
     private var sectionHistory = ArrayDeque<Pair<String,String>>()
@@ -37,6 +41,9 @@ class UiActivity : AppCompatActivity() {
         games = NativeGamePages(this)
         library = NativeLibrary(this)
         chat = NativeChat(this)
+        music = NativeMusic(this)
+        editor = NativeEditor(this)
+        mods = NativeMods(this)
         val colors = PetUiTheme.resolve(this)
         drawer = DrawerLayout(this)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(colors.bg) }
@@ -108,9 +115,14 @@ class UiActivity : AppCompatActivity() {
         if (!::page.isInitialized || isDestroyed) return
         heading.text = labels[route] ?: "桌宠"
         page.body.removeAllViews()
+        // 页面切换时先摘掉音乐页的监听，避免后台的播放进度把别的页面刷掉
+        music.close()
         when (route) {
             "settings" -> settings.show(page, argument.ifEmpty { "graphic" })
-            "storage", "photos", "editor", "music" -> library.show(page, route)
+            "storage", "photos" -> library.show(page, route)
+            "music" -> music.show(page, argument)
+            "editor" -> editor.show(page, argument)
+            "mods" -> mods.show(page, argument)
             "chat" -> chat.show(page)
             else -> games.show(page, route)
         }
@@ -129,7 +141,7 @@ class UiActivity : AppCompatActivity() {
     }
     override fun onStart() { super.onStart(); PetRuntime.screenVisible(this,true) }
     override fun onStop() { PetRuntime.screenVisible(this,false); super.onStop() }
-    override fun onDestroy() { chat.close(); library.close(); super.onDestroy() }
+    override fun onDestroy() { chat.close(); music.close(); super.onDestroy() }
 
     companion object {
         fun start(context: Context, view:String, tab:String = "", arg:String = "") {

@@ -54,6 +54,7 @@ class MenuOverlayView(
         })
 
         item(content, "聊天") { act { service.openUi("chat", "", "") } }
+        item(content, "音乐") { act { service.openUi("music", "", "") } }
         item(content, "投喂") { act { service.openUi("panel", "feed", "") } }
         item(content, "互动") { act { service.openUi("panel", "interact", "") } }
         item(content, "面板") { act { service.openUi("panel", "panel", "") } }
@@ -69,9 +70,12 @@ class MenuOverlayView(
         content.addView(more)
         item(more, "放大一点") { act { service.adjustScale(0.1f) } }
         item(more, "缩小一点") { act { service.adjustScale(-0.1f) } }
+        item(more, "歌词浮窗") { act { service.toggleLyric() } }
         item(more, "商店") { act { service.openUi("panel", "shop", "") } }
         item(more, "设置") { act { service.openUi("panel", "settings", "") } }
         item(more, "资料库") { act { service.openUi("storage", "", "") } }
+        item(more, "编辑模式") { act { service.openUi("editor", "items", "") } }
+        item(more, "MOD") { act { service.openUi("mods", "", "") } }
         item(more, "睡觉 / 叫醒") { act { service.say(NativeGame.action("sleep")) } }
         item(more, "取消当前活动") { act { service.say(NativeGame.action("canceljob")) } }
         item(more, "退出") { act { service.quitApp() } }

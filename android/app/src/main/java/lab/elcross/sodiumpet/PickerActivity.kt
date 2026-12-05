@@ -20,6 +20,7 @@ class PickerActivity : AppCompatActivity() {
 
     private var kind = "files"
     private var reported = false
+    private val failures = mutableListOf<String>()
 
     private val launcher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode != Activity.RESULT_OK) {
@@ -64,6 +65,11 @@ class PickerActivity : AppCompatActivity() {
             intentPick.putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/octet-stream", "*/*"))
             intentPick.type = "*/*"
         }
+        if (kind == "mod") {
+            intentPick.putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/plain", "application/octet-stream"))
+            intentPick.type = "*/*"
+        }
+        if (kind == "lrc") intentPick.type = "*/*"
         launcher.launch(intentPick)
     }
 
@@ -109,6 +115,26 @@ class PickerActivity : AppCompatActivity() {
                     }
                     JSONObject().put("name", id)
                 }
+                "mod" -> {
+                    require(ext == "json") { "只支持 .json 文件" }
+                    val text = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        ?: throw IllegalStateException("无法读取文件")
+                    val mod = JSONObject(text)
+                    NativeGame.validateMod(mod)?.let { throw IllegalArgumentException(it) }
+                    val dir = File(home, "mods").apply { mkdirs() }
+                    var name = original
+                    if (File(dir, name).exists()) name = "${System.currentTimeMillis()}-$original"
+                    File(dir, name).writeText(mod.toString(2))
+                    JSONObject().put("name", name)
+                }
+                "lrc" -> {
+                    require(ext == "lrc") { "只支持 .lrc 文件" }
+                    val dir = File(home, "files").apply { mkdirs() }
+                    contentResolver.openInputStream(uri).use { input ->
+                        File(dir, original).outputStream().use { output -> input!!.copyTo(output) }
+                    }
+                    JSONObject().put("name", original)
+                }
                 else -> {
                     val dir = File(home, "files").apply { mkdirs() }
                     var name = original
@@ -120,6 +146,7 @@ class PickerActivity : AppCompatActivity() {
                 }
             }
         } catch (err: Exception) {
+            failures.add("${displayName(uri)}：${err.message ?: "导入失败"}")
             null
         }
     }
@@ -183,6 +210,13 @@ class PickerActivity : AppCompatActivity() {
             for (entry in old.rows()) list.put(entry)
             NativeGame.write(key, list)
         }
+        if (kind == "mod" && arr.length() > 0) NativeGame.reloadCatalog()
+        val message = when {
+            failures.isNotEmpty() -> failures.joinToString("\n")
+            kind == "mod" && arr.length() > 0 -> "已导入 ${arr.length()} 个 MOD"
+            else -> null
+        }
+        if (message != null) android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
         setResult(if (arr.length() > 0) Activity.RESULT_OK else Activity.RESULT_CANCELED)
         finish()
         overridePendingTransition(0, 0)

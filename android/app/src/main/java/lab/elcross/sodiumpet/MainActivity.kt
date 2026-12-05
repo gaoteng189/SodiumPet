@@ -89,6 +89,7 @@ class MainActivity : AppCompatActivity() {
 
         root.addView(button("投喂") { go("feed") })
         root.addView(button("聊天") { go("chat") })
+        root.addView(button("音乐") { go("music") })
         root.addView(button("资料库") { go("storage") })
 
         hint = TextView(this).apply {
@@ -164,7 +165,7 @@ class MainActivity : AppCompatActivity() {
             when (destination) {
                 "start" -> finish()
                 "panel", "feed" -> UiActivity.start(this, "panel", destination)
-                "chat", "storage" -> UiActivity.start(this, destination)
+                "chat", "storage", "music" -> UiActivity.start(this, destination)
             }
         } else if (destination != null && !waitingPermission &&
             android.os.SystemClock.elapsedRealtime() - startingAt > 15000) {
