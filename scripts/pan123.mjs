@@ -131,17 +131,25 @@ export async function uploadFile(token, parentFileId, filePath, fileName) {
   return { fileId, reused: false }
 }
 
-/** HEAD 一下直链，确认还在有效期内且大小对得上。 */
+/** HEAD 一下直链，确认还在有效期内且大小对得上；不支持 HEAD 的 CDN 退回 Range 请求。 */
 export async function probe(url, expectedSize = 0) {
-  const response = await fetch(url, {
-    method: 'HEAD',
-    headers: { 'User-Agent': 'SodiumPet-release/1.0' },
-    redirect: 'follow',
-  })
-  if (!response.ok) throw new Error(`直链探测失败：HTTP ${response.status}`)
-  const size = Number(response.headers.get('content-length') ?? 0)
-  if (expectedSize > 0 && size > 0 && size !== expectedSize) {
-    throw new Error(`直链文件大小 ${size} 与本地 APK ${expectedSize} 不一致，可能指向别的包`)
+  const headers = { 'User-Agent': 'SodiumPet-release/1.0' }
+  const check = (size, contentType) => {
+    if (expectedSize > 0 && size > 0 && size !== expectedSize) {
+      throw new Error(`直链文件大小 ${size} 与本地 APK ${expectedSize} 不一致，可能指向别的包`)
+    }
+    return { size, contentType }
   }
-  return { size, contentType: response.headers.get('content-type') ?? '' }
+
+  const head = await fetch(url, { method: 'HEAD', headers, redirect: 'follow' })
+  if (head.ok) {
+    return check(Number(head.headers.get('content-length') ?? 0), head.headers.get('content-type') ?? '')
+  }
+
+  const ranged = await fetch(url, { headers: { ...headers, Range: 'bytes=0-0' }, redirect: 'follow' })
+  if (!ranged.ok) throw new Error(`直链探测失败：HTTP ${ranged.status}`)
+  const total = Number(/\/\s*(\d+)\s*$/.exec(ranged.headers.get('content-range') ?? '')?.[1] ?? 0) ||
+    Number(ranged.headers.get('content-length') ?? 0)
+  await ranged.arrayBuffer()
+  return check(total, ranged.headers.get('content-type') ?? '')
 }
