@@ -388,10 +388,16 @@
     <string name="editor_open_music">打开音乐</string>
     <string name="editor_color_title">自定义颜色</string>
     <string name="editor_color_hint">#rrggbb 或 rgba(r,g,b,a)</string>
-    <string name="editor_color_input_fmt">输入%1$s</string>
+    <string name="editor_color_input_fmt">调整%1$s</string>
     <string name="editor_color_invalid">颜色格式不对</string>
     <string name="editor_color_hex_hint">请输入十六进制颜色、rgb 或 rgba</string>
     <string name="editor_color_transparent">透明</string>
+    <string name="editor_color_hex">#rrggbb</string>
+    <string name="editor_color_hue">色相</string>
+    <string name="editor_color_saturation">饱和度</string>
+    <string name="editor_color_brightness">亮度</string>
+    <string name="editor_color_alpha">不透明度</string>
+    <string name="editor_color_presets">快捷色</string>
     <string name="editor_catalog_section">自定义养成数据</string>
     <string name="editor_catalog_intro">直接编辑 catalog.json（物品 / 活动 / 等级 / 突发事件 / 周期表配色）。保存后立即重新加载。</string>
     <string name="editor_apply">保存并应用</string>

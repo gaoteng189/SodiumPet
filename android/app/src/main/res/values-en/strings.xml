@@ -387,10 +387,16 @@
     <string name="editor_open_music">Open music</string>
     <string name="editor_color_title">Custom colors</string>
     <string name="editor_color_hint">#rrggbb or rgba(r,g,b,a)</string>
-    <string name="editor_color_input_fmt">Enter %1$s</string>
+    <string name="editor_color_input_fmt">Adjust %1$s</string>
     <string name="editor_color_invalid">Invalid color format</string>
     <string name="editor_color_hex_hint">Enter a hex color, rgb or rgba</string>
     <string name="editor_color_transparent">Transparent</string>
+    <string name="editor_color_hex">#rrggbb</string>
+    <string name="editor_color_hue">Hue</string>
+    <string name="editor_color_saturation">Saturation</string>
+    <string name="editor_color_brightness">Brightness</string>
+    <string name="editor_color_alpha">Opacity</string>
+    <string name="editor_color_presets">Quick colors</string>
     <string name="editor_catalog_section">Custom game data</string>
     <string name="editor_catalog_intro">Edit catalog.json directly (items, activities, levels, events, periodic colors). It reloads right after saving.</string>
     <string name="editor_apply">Save &amp; apply</string>

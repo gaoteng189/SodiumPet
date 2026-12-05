@@ -307,27 +307,10 @@ class NativeEditor(private val activity: UiActivity) {
     private fun editAnyColor(keys: List<Pair<String, String>>, after: () -> Unit) {
         PetChoiceMenu.show(activity, activity.s(R.string.editor_color_title), keys.map { it.first }) { index ->
             val (label, key) = keys[index]
-            val input = EditText(activity).apply {
-                setText(NativeGame.config.optString(key))
-                hint = activity.s(R.string.editor_color_hint)
-            }
-            val dialog = AlertDialog.Builder(activity).setTitle(activity.s(R.string.editor_color_input_fmt, label))
-                .setView(FrameLayout(activity).apply {
-                    setPadding(page.dp(20), page.dp(8), page.dp(20), 0)
-                    addView(input)
-                })
-                .setNegativeButton(activity.s(R.string.action_cancel), null)
-                .setPositiveButton(activity.s(R.string.action_save), null).show()
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val color = parseCssColor(input.text.toString())
-                if (color == null) {
-                    input.error = activity.s(R.string.editor_color_hex_hint)
-                } else {
-                    update(key, formatCssColor(color))
-                    dialog.dismiss()
-                    after()
-                    activity.refresh()
-                }
+            PetColorPicker.show(activity, activity.s(R.string.editor_color_input_fmt, label), NativeGame.config.optString(key)) { css ->
+                update(key, css)
+                after()
+                activity.refresh()
             }
         }
     }
