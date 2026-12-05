@@ -14,8 +14,8 @@
 - **Android**：下载 `SodiumPet-0.3.1-android.apk`，安装后打开，授予「显示在其他应用上层」权限，点「启动桌宠」。
   最低 Android 8.0（API 26），targetSdk 35，使用开发者自签名证书（CN=SodiumPet）；
   后续版本必须使用同一证书才能覆盖安装。
-- **Windows**：桌面端本次没有变化，请使用 [v0.3.0](https://github.com/gaoteng189/SodiumPet/releases/tag/v0.3.0)
-  的 `SodiumPet-0.3.0-win64.zip`（绿色版）或 `SodiumPet-0.3.0-setup.exe`（安装版）。
+- **桌面版**：本仓库只发布 Android 包，桌面版请看上游
+  [Tian-XiaRi/SodiumPet](https://github.com/Tian-XiaRi/SodiumPet)。
 
 ## 已知限制
 
