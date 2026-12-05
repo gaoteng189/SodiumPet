@@ -311,6 +311,7 @@ object NativeGame {
         addStat("electron", (if (asleep) 0.35 else -0.25) * minutes)
         val low = stats.optDouble("satiety") < 20 || stats.optDouble("oxidation") > 70
         addStat("mood", (if (asleep) 0.05 else if (low) -0.18 else -0.12) * minutes)
+        addStat("bond", -0.05 * minutes * speed)
         val job = state.optJSONObject("job") ?: return
         if (job.optLong("endAt") > now) return
         val mult = minOf(2.0, 1.0 + level / 5 * 0.05)
