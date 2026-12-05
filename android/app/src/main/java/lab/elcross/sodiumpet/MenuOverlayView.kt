@@ -46,39 +46,39 @@ class MenuOverlayView(
         }
 
         content.addView(TextView(context).apply {
-            text = "菜单"
+            text = context.getString(R.string.menu_title)
             setTextColor(colors.onVariant)
             textSize = 12f
             letterSpacing = 0.08f
             setPadding(dp(8), dp(2), dp(8), dp(10))
         })
 
-        item(content, "聊天") { act { service.openUi("chat", "", "") } }
-        item(content, "音乐") { act { service.openUi("music", "", "") } }
-        item(content, "投喂") { act { service.openUi("panel", "feed", "") } }
-        item(content, "互动") { act { service.openUi("panel", "interact", "") } }
-        item(content, "面板") { act { service.openUi("panel", "panel", "") } }
-        item(content, "收起桌宠") { act { service.toggleVisibility() } }
+        item(content, context.getString(R.string.menu_chat)) { act { service.openUi("chat", "", "") } }
+        item(content, context.getString(R.string.menu_music)) { act { service.openUi("music", "", "") } }
+        item(content, context.getString(R.string.menu_feed)) { act { service.openUi("panel", "feed", "") } }
+        item(content, context.getString(R.string.menu_interact)) { act { service.openUi("panel", "interact", "") } }
+        item(content, context.getString(R.string.menu_panel)) { act { service.openUi("panel", "panel", "") } }
+        item(content, context.getString(R.string.menu_hide_pet)) { act { service.toggleVisibility() } }
         divider(content)
         val more = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
         }
-        item(content, "更多操作") {
+        item(content, context.getString(R.string.menu_more)) {
             more.visibility = if (more.visibility == View.GONE) View.VISIBLE else View.GONE
         }
         content.addView(more)
-        item(more, "放大一点") { act { service.adjustScale(0.1f) } }
-        item(more, "缩小一点") { act { service.adjustScale(-0.1f) } }
-        item(more, "歌词浮窗") { act { service.toggleLyric() } }
-        item(more, "商店") { act { service.openUi("panel", "shop", "") } }
-        item(more, "设置") { act { service.openUi("panel", "settings", "") } }
-        item(more, "资料库") { act { service.openUi("storage", "", "") } }
-        item(more, "编辑模式") { act { service.openUi("editor", "items", "") } }
-        item(more, "MOD") { act { service.openUi("mods", "", "") } }
-        item(more, "睡觉 / 叫醒") { act { service.say(NativeGame.action("sleep")) } }
-        item(more, "取消当前活动") { act { service.say(NativeGame.action("canceljob")) } }
-        item(more, "退出") { act { service.quitApp() } }
+        item(more, context.getString(R.string.menu_scale_up)) { act { service.adjustScale(0.1f) } }
+        item(more, context.getString(R.string.menu_scale_down)) { act { service.adjustScale(-0.1f) } }
+        item(more, context.getString(R.string.menu_lyric)) { act { service.toggleLyric() } }
+        item(more, context.getString(R.string.menu_shop)) { act { service.openUi("panel", "shop", "") } }
+        item(more, context.getString(R.string.menu_settings)) { act { service.openUi("panel", "settings", "") } }
+        item(more, context.getString(R.string.menu_library)) { act { service.openUi("storage", "", "") } }
+        item(more, context.getString(R.string.menu_editor)) { act { service.openUi("editor", "items", "") } }
+        item(more, context.getString(R.string.menu_mods)) { act { service.openUi("mods", "", "") } }
+        item(more, context.getString(R.string.menu_sleep_wake)) { act { service.say(NativeGame.action("sleep")) } }
+        item(more, context.getString(R.string.menu_cancel_job)) { act { service.say(NativeGame.action("canceljob")) } }
+        item(more, context.getString(R.string.menu_quit)) { act { service.quitApp() } }
 
         val scroll = ScrollView(context).apply {
             isFillViewport = false

@@ -62,7 +62,7 @@ class NativeGamePages(private val activity: UiActivity) {
                 dialog.dismiss()
                 select(keys[index])
                 refresh()
-            }.setNegativeButton("关闭",null).show()
+            }.setNegativeButton(activity.s(R.string.action_close),null).show()
         }
     }
     private fun overview() {
@@ -72,32 +72,32 @@ class NativeGamePages(private val activity: UiActivity) {
         val xp = game.state.optLong("exp") - game.xpAt(lv)
         val header = group()
         label(header, if (game.normal) "Lv.$lv" else "Lv.$lv　" + element.optString("symbol") + " · " + element.optString("name"), 20f, true)
-        label(header, "经验 $xp / ${game.requiredXp(lv)}　　经费 ◆ ${game.state.optLong("money")}")
+        label(header, activity.s(R.string.page_exp) + " $xp / ${game.requiredXp(lv)}　　" + activity.s(R.string.page_money_fmt, game.state.optLong("money")))
         label(header, status(), 14f)
-        page.section("状态")
+        page.section(activity.s(R.string.page_status))
         progress()
         jobStatus()
-        page.button("查看详情与周期表") { activity.navigate("detail") }
+        page.button(activity.s(R.string.page_view_detail)) { activity.navigate("detail") }
         val unlocked = game.state.getJSONObject("achievements")
         val list = game.catalog.getJSONArray("achievements").rows()
-        page.button("成就　${unlocked.length()} / ${list.size}") {
+        page.button(activity.s(R.string.page_achievements_fmt, unlocked.length(), list.size)) {
             val names = list.map { a ->
                 val done = unlocked.has(a.getString("id"))
                 (if (done) a.optString("icon") else "○") + "  " + a.getString("title") + "\n" + a.optString("desc")
             }
-            AlertDialog.Builder(activity).setTitle("成就").setItems(names.toTypedArray(), null).setPositiveButton("关闭", null).show()
+            AlertDialog.Builder(activity).setTitle(activity.s(R.string.page_achievements)).setItems(names.toTypedArray(), null).setPositiveButton(activity.s(R.string.action_close), null).show()
         }
     }
     private fun status(): String {
         val s = game.stats
         return when {
-            game.state.optBoolean("sleeping") -> "睡觉中"
-            !game.state.isNull("job") -> "活动中 · " + game.state.getJSONObject("job").getString("name")
-            s.optDouble("electron") < 15 -> if (game.normal) "有些疲倦" else "有点晕正电荷…（Na⁺ 态）"
-            s.optDouble("oxidation") > 75 -> if (game.normal) "该洗澡了" else "表面发暗了，要抛光"
-            s.optDouble("satiety") < 20 -> "肚子在叫"
-            s.optDouble("mood") > 75 -> "心情很好"
-            else -> "还好"
+            game.state.optBoolean("sleeping") -> activity.s(R.string.status_sleeping)
+            !game.state.isNull("job") -> activity.s(R.string.status_working_fmt, game.state.getJSONObject("job").getString("name"))
+            s.optDouble("electron") < 15 -> if (game.normal) activity.s(R.string.status_tired) else activity.s(R.string.status_tired_chemistry)
+            s.optDouble("oxidation") > 75 -> if (game.normal) activity.s(R.string.status_dirty) else activity.s(R.string.status_dirty_chemistry)
+            s.optDouble("satiety") < 20 -> activity.s(R.string.status_hungry)
+            s.optDouble("mood") > 75 -> activity.s(R.string.status_happy)
+            else -> activity.s(R.string.status_fine)
         }
     }
     private fun progress() {
@@ -134,42 +134,42 @@ class NativeGamePages(private val activity: UiActivity) {
     private fun jobStatus() {
         val job = game.state.optJSONObject("job") ?: return
         val end = job.optLong("endAt")
-        page.section("进行中 · " + job.optString("name"))
+        page.section(activity.s(R.string.page_in_progress_fmt, job.optString("name")))
         val timer = page.text("")
         val update = object : Runnable {
             override fun run() {
                 if (!timer.isAttachedToWindow) return
                 val seconds = ((end - System.currentTimeMillis() + 999) / 1000).coerceAtLeast(0)
-                timer.text = "剩余 ${seconds/60} 分 ${seconds%60} 秒"
+                timer.text = activity.s(R.string.page_remaining_fmt, seconds / 60, seconds % 60)
                 if (seconds == 0L && game.state.isNull("job")) refresh()
                 else timer.postDelayed(this,1000)
             }
         }
         timer.post(update)
-        page.button("取消当前活动") { act("canceljob") }
+        page.button(activity.s(R.string.page_cancel_job)) { act("canceljob") }
     }
     private fun inventory(shop: Boolean) {
         val bag = game.state.getJSONObject("inventory")
-        page.title(if (shop) "商店" else "背包")
-        page.text("经费 ◆ ${game.state.optLong("money")}")
+        page.title(if (shop) activity.s(R.string.page_shop) else activity.s(R.string.page_backpack))
+        page.text(activity.s(R.string.page_money_fmt, game.state.optLong("money")))
         if (shop) {
             val item = game.special()
-            page.section("今日特价")
+            page.section(activity.s(R.string.page_daily_deal))
             page.button("${game.itemName(item)}　◆ ${game.discount(item)}") { itemDialog(item, "daily:buy") }
             val claimed = game.state.optString("dailyGiftDay") == game.today()
-            page.button(if (claimed) "今日礼包已领取" else "领取每日礼包 · 经费 +30") { act("daily:gift") }.isEnabled = !claimed
+            page.button(if (claimed) activity.s(R.string.page_daily_gift_claimed) else activity.s(R.string.page_daily_gift)) { act("daily:gift") }.isEnabled = !claimed
         }
-        val categories = linkedMapOf("" to "全部")
+        val categories = linkedMapOf("" to activity.s(R.string.page_all))
         for (key in listOf("meal","drink","drug","gear","book","gift")) categories[key] = game.categoryLabel(key)
         val category = if (shop) shopCategory else feedCategory
-        picker("物品分类", categories, category) { if (shop) shopCategory = it else feedCategory = it }
-        if (shop) picker("效果", linkedMapOf("" to "全部").apply { statKeys.forEach { put(it,game.statLabel(it)) }; put("exp", "经验") },effect) { effect = it }
+        picker(activity.s(R.string.page_item_category), categories, category) { if (shop) shopCategory = it else feedCategory = it }
+        if (shop) picker(activity.s(R.string.page_effect), linkedMapOf("" to activity.s(R.string.page_all)).apply { statKeys.forEach { put(it,game.statLabel(it)) }; put("exp", activity.s(R.string.page_exp)) },effect) { effect = it }
         val filtered = game.items.filter { item ->
             (shop || bag.optInt(item.getString("id")) > 0) && (category.isEmpty() || category == item.optString("category")) &&
                 (!shop || effect.isEmpty() || if (effect == "exp") item.optInt("exp") > 0 else item.optJSONObject("effects")?.has(effect) == true)
         }
-        page.section(if (shop) "商品 · ${filtered.size}" else "持有物品 · ${filtered.size}")
-        if (filtered.isEmpty()) page.text(if (shop) "这个分类暂无商品" else "背包里还没有这类物品")
+        page.section(if (shop) activity.s(R.string.page_products_fmt, filtered.size) else activity.s(R.string.page_items_fmt, filtered.size))
+        if (filtered.isEmpty()) page.text(if (shop) activity.s(R.string.page_no_products) else activity.s(R.string.page_no_items))
         for (item in filtered) {
             val id = item.getString("id")
             val stock = if (shop) "◆ ${item.optInt("price")}" else "×${bag.optInt(id)}"
@@ -184,58 +184,59 @@ class NativeGamePages(private val activity: UiActivity) {
             game.statLabel(key) + (if (delta >= 0) " +" else " ") + delta
         }.toList()
         val price = if (action == "daily:buy") game.discount(item) else item.optInt("price")
-        val cost = if (action != "use") "\n价格　◆ $price" else ""
+        val cost = if (action != "use") activity.s(R.string.page_price_block_fmt, price) else ""
         val xp = item.optInt("exp", (item.optInt("price") / 4.0).roundToInt().coerceIn(2,15))
-        val text = game.itemDesc(item) + "\n\n" + (details + "经验 +$xp").joinToString("　") + cost
+        val text = game.itemDesc(item) + "\n\n" +
+            (details + activity.s(R.string.page_exp_bonus_fmt, xp)).joinToString("　") + cost
         AlertDialog.Builder(activity).setTitle(game.itemName(item)).setMessage(text)
-            .setPositiveButton(if (action == "use") "使用" else "购买") { _, _ -> act(action,item.getString("id")) }
-            .setNegativeButton("取消",null).show()
+            .setPositiveButton(if (action == "use") activity.s(R.string.page_use) else activity.s(R.string.page_buy)) { _, _ -> act(action,item.getString("id")) }
+            .setNegativeButton(activity.s(R.string.action_cancel),null).show()
     }
     private fun interactions() {
-        page.title("互动")
+        page.title(activity.s(R.string.page_interact))
         jobStatus()
-        val names = linkedMapOf("work" to "工作", "study" to "学习", "play" to "玩耍")
-        picker("活动类型",names,kind) { kind = it }
+        val names = linkedMapOf("work" to activity.s(R.string.page_job_work), "study" to activity.s(R.string.page_job_study), "play" to activity.s(R.string.page_job_play))
+        picker(activity.s(R.string.page_job_type),names,kind) { kind = it }
         for (job in game.jobs.filter { it.optString("kind") == kind }) {
             val requirement = job.optInt("level",1)
-            val info = if (game.level < requirement) "Lv.$requirement 解锁" else "${job.optInt("minutes")} 分钟"
+            val info = if (game.level < requirement) activity.s(R.string.page_unlock_fmt, requirement) else activity.s(R.string.page_minutes_fmt, job.optInt("minutes"))
             page.button("${game.itemName(job)}　$info") {
                 val mult = (game.level / requirement.coerceAtLeast(1)).coerceIn(1,10)
                 var selected = 1
                 val dialog = AlertDialog.Builder(activity).setTitle(game.itemName(job))
-                    .setNegativeButton("关闭",null)
+                    .setNegativeButton(activity.s(R.string.action_close),null)
                 if (game.level < requirement || !game.state.isNull("job")) {
-                    dialog.setMessage(game.itemDesc(job) + "\n\n" + if (game.level < requirement) "需要 Lv.$requirement" else "请先完成或取消当前活动")
+                    dialog.setMessage(game.itemDesc(job) + "\n\n" + if (game.level < requirement) activity.s(R.string.page_need_level_fmt, requirement) else activity.s(R.string.page_job_busy))
                 } else {
                     val factor = minOf(2.0, 1.0 + game.level / 5 * 0.05)
-                    fun rewards(m:Int) = "经费 ${(job.optInt("coin") * m * factor).roundToInt()}　经验 ${(job.optInt("exp") * m * factor).roundToInt()}"
+                    fun rewards(m:Int) = activity.s(R.string.page_rewards_fmt, (job.optInt("coin") * m * factor).roundToInt(), (job.optInt("exp") * m * factor).roundToInt())
                     if (mult > 1) dialog.setSingleChoiceItems((1..mult).map { "×$it　" + rewards(it) }.toTypedArray(),0) { _, i -> selected = i + 1 }
                     else dialog.setMessage(game.itemDesc(job) + "\n\n" + rewards(1))
-                    dialog.setPositiveButton("开始" + names[kind]) { _,_ -> act("work",JSONObject().put("id",job.getString("id")).put("mult",selected).toString()) }
+                    dialog.setPositiveButton(activity.s(R.string.page_start_fmt, names[kind].orEmpty())) { _,_ -> act("work",JSONObject().put("id",job.getString("id")).put("mult",selected).toString()) }
                 }
                 dialog.show()
             }
         }
-        page.section("陪伴")
-        page.button("摸摸头") { act("pet") }
-        page.button("休息一会儿") { act("rest") }
-        page.button(if (game.state.optBoolean("sleeping")) "叫醒" else "睡觉") { act("sleep") }
+        page.section(activity.s(R.string.page_companion))
+        page.button(activity.s(R.string.page_pet_head)) { act("pet") }
+        page.button(activity.s(R.string.page_rest)) { act("rest") }
+        page.button(if (game.state.optBoolean("sleeping")) activity.s(R.string.page_wake) else activity.s(R.string.page_sleep)) { act("sleep") }
     }
     private fun elementAt(level: Int) = game.catalog.getJSONArray("elements").getJSONObject(level.coerceIn(1,118) - 1)
     private fun detail() {
-        page.title("角色详情")
-        picker("查看", linkedMapOf("status" to "状态与记录","elements" to "元素周期表"),if (summary) "status" else "elements") { summary = it == "status" }
+        page.title(activity.s(R.string.page_detail_title))
+        picker(activity.s(R.string.page_view), linkedMapOf("status" to activity.s(R.string.page_status_records),"elements" to activity.s(R.string.page_elements)),if (summary) "status" else "elements") { summary = it == "status" }
         if (summary) {
             val lv = game.level
             val element = elementAt(lv)
             val card = group()
             label(card, game.state.optString("name") + "　Lv.$lv",20f,true)
             label(card, element.optString("symbol") + "　" + element.optString("configSuper"))
-            label(card, "完成活动 ${game.state.optLong("jobsDone")} 次　　在线 ${game.state.optLong("playtimeMs")/60000} 分钟")
+            label(card, activity.s(R.string.page_jobs_done_fmt, game.state.optLong("jobsDone"), game.state.optLong("playtimeMs") / 60000))
             progress()
-            page.section("活动记录")
+            page.section(activity.s(R.string.page_activity_log))
             val entries = game.state.getJSONArray("log")
-            if (entries.length() == 0) page.text("暂无活动记录")
+            if (entries.length() == 0) page.text(activity.s(R.string.page_no_activity))
             for (i in 0 until entries.length()) page.text(entries.optString(i))
         } else {
             val style = periodicStyle ?: game.catalog.getJSONObject("periodic")
@@ -245,7 +246,7 @@ class NativeGamePages(private val activity: UiActivity) {
                 presets.add(JSONObject(scheme.toString()).put("name", saved.optString("name")).put("id", saved.optString("id")))
             }
             val schemeNames = presets.associate { it.optString("id") to it.optString("name") }
-            picker("周期表配色", schemeNames, style.optString("id","spdf")) { id ->
+            picker(activity.s(R.string.page_palette), schemeNames, style.optString("id","spdf")) { id ->
                 periodicStyle = presets.find { it.optString("id") == id }
             }
             val table = GridLayout(activity).apply { columnCount = 18; rowCount = 10 }
@@ -273,7 +274,7 @@ class NativeGamePages(private val activity: UiActivity) {
                     setOnClickListener {
                         AlertDialog.Builder(activity).setTitle(element.getString("symbol") + " · " + element.getString("name"))
                             .setMessage(element.getString("configSuper") + "\n\n" + element.optString("flavor"))
-                            .setPositiveButton("关闭",null).show()
+                            .setPositiveButton(activity.s(R.string.action_close),null).show()
                     }
                 }
                 table.addView(cell,GridLayout.LayoutParams(GridLayout.spec(pos.getInt(0)-1),GridLayout.spec(pos.getInt(1)-1)).apply {

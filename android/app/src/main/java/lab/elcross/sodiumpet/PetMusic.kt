@@ -13,6 +13,7 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
+import androidx.annotation.StringRes
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -36,6 +37,10 @@ object PetMusic {
 
     private var context: Context? = null
     private val handler = Handler(Looper.getMainLooper())
+
+    /** 通知与错误提示用的文案；没有 Context 时退化为空串 */
+    private fun s(@StringRes id: Int, vararg args: Any): String =
+        context?.getString(id, *args).orEmpty()
     private var player: MediaPlayer? = null
     private var current: File? = null
     private var preparing = false
@@ -120,7 +125,7 @@ object PetMusic {
 
     fun play(file: File, autoplay: Boolean = true) {
         if (!file.isFile) {
-            error = "音频文件不存在"
+            error = s(R.string.music_error_missing)
             notifyListeners()
             return
         }
@@ -153,7 +158,7 @@ object PetMusic {
             }
             next.setOnErrorListener { _, what, extra ->
                 preparing = false
-                error = "播放失败（$what/$extra）"
+                error = s(R.string.music_error_decode_fmt, what, extra)
                 notifyListeners()
                 updateNotification()
                 true
@@ -162,7 +167,7 @@ object PetMusic {
             notifyListeners()
         } catch (err: Exception) {
             preparing = false
-            error = "播放失败：${err.message ?: err.javaClass.simpleName}"
+            error = s(R.string.music_error_play_fmt, err.message ?: err.javaClass.simpleName)
             stopInternal(cancelNotification = true)
             notifyListeners()
         }
@@ -252,7 +257,7 @@ object PetMusic {
     }
 
     private fun start(media: MediaPlayer) {
-        if (!requestFocus()) { error = "其他应用正在使用音频输出"; return }
+        if (!requestFocus()) { error = s(R.string.music_error_focus); return }
         media.start()
         autoPlay = true
         error = null
@@ -331,10 +336,10 @@ object PetMusic {
 
     /** 歌词浮窗显示的一行文字 */
     fun displayLine(): String {
-        val file = current ?: return "本地音乐"
+        val file = current ?: return s(R.string.music_local)
         val line = lyricAt(position)
         if (!line.isNullOrBlank()) return line
-        return if (isPlaying) "♪ ${title}" else "${title} · 已暂停"
+        return if (isPlaying) s(R.string.music_line_playing_fmt, title) else s(R.string.music_line_paused_fmt, title)
     }
 
     // ------------------------------------------------------------ 偏好存档
@@ -406,7 +411,7 @@ object PetMusic {
             return
         }
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "音乐播放", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL_ID, s(R.string.music_channel), NotificationManager.IMPORTANCE_LOW)
         )
         fun action(id: Int, action: String, icon: Int, label: String): Notification.Action =
             Notification.Action.Builder(icon, label, PendingIntent.getBroadcast(
@@ -420,17 +425,17 @@ object PetMusic {
         )
         val builder = Notification.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(title.ifEmpty { "本地音乐" })
-            .setContentText(if (isPlaying) "正在播放" else "已暂停")
+            .setContentTitle(title.ifEmpty { s(R.string.music_local) })
+            .setContentText(if (isPlaying) s(R.string.music_now_playing) else s(R.string.music_paused))
             .setContentIntent(open)
             .setOngoing(isPlaying)
             .setOnlyAlertOnce(true)
-            .addAction(action(101, ACTION_PREV, android.R.drawable.ic_media_previous, "上一首"))
+            .addAction(action(101, ACTION_PREV, android.R.drawable.ic_media_previous, s(R.string.music_previous)))
             .addAction(
-                if (isPlaying) action(102, ACTION_TOGGLE, android.R.drawable.ic_media_pause, "暂停")
-                else action(102, ACTION_TOGGLE, android.R.drawable.ic_media_play, "播放")
+                if (isPlaying) action(102, ACTION_TOGGLE, android.R.drawable.ic_media_pause, s(R.string.music_pause))
+                else action(102, ACTION_TOGGLE, android.R.drawable.ic_media_play, s(R.string.music_play))
             )
-            .addAction(action(103, ACTION_NEXT, android.R.drawable.ic_media_next, "下一首"))
+            .addAction(action(103, ACTION_NEXT, android.R.drawable.ic_media_next, s(R.string.music_next)))
         builder.setStyle(Notification.MediaStyle().setShowActionsInCompactView(0, 1, 2))
         runCatching { manager.notify(NOTIFICATION_ID, builder.build()) }
     }

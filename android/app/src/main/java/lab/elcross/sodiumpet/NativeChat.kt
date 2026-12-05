@@ -33,7 +33,7 @@ class NativeChat(private val activity: UiActivity) {
 
     fun show(page: NativePage) {
         currentPage = page
-        page.title("聊天")
+        page.title(activity.s(R.string.chat_title))
         val log = game.read(game.profileKey("chatlog")) as? JSONArray ?: JSONArray()
         val scroll = ScrollView(activity)
         val lines = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
@@ -42,10 +42,10 @@ class NativeChat(private val activity: UiActivity) {
         val height = (activity.resources.displayMetrics.heightPixels * 0.40f).toInt().coerceAtLeast(page.dp(160))
         page.body.addView(scroll,LinearLayout.LayoutParams(-1,height))
         for (record in log.rows()) bubble(record.optString("text"),record.optString("role") == "user")
-        if (pending && activeRequestProfile == game.activeProfile) bubble(streaming.ifEmpty { "正在回复…" },false)
+        if (pending && activeRequestProfile == game.activeProfile) bubble(streaming.ifEmpty { activity.s(R.string.chat_replying) },false)
         scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
         val field = EditText(activity).apply {
-            hint = "和" + game.state.optString("name","小钠") + "说句话"
+            hint = activity.s(R.string.chat_placeholder_fmt, game.state.optString("name","小钠"))
             minHeight = page.dp(48)
             maxLines = 3
             setTextColor(page.colors.onSurface)
@@ -58,21 +58,21 @@ class NativeChat(private val activity: UiActivity) {
         fun submit() {
             val value = field.text.toString().trim()
             if (value.isEmpty()) return
-            if (pending) { activity.toast("请稍候，上一条消息还在回复中"); return }
+            if (pending) { activity.toast(activity.s(R.string.chat_busy)); return }
             field.setText("")
             send(value)
         }
         field.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEND) { submit(); true } else false
         }
-        page.button("发送") { submit() }
-        page.button("选择话题") { if (!pending) choosePreset() else activity.toast("请稍候") }
-        if (log.length() != 0) page.button("清空聊天记录") {
-            AlertDialog.Builder(activity).setMessage("清空这个档案的聊天记录？")
-                .setPositiveButton("清空") { _,_ ->
+        page.button(activity.s(R.string.chat_send)) { submit() }
+        page.button(activity.s(R.string.chat_choose_topic)) { if (!pending) choosePreset() else activity.toast(activity.s(R.string.hint_wait)) }
+        if (log.length() != 0) page.button(activity.s(R.string.chat_clear_log)) {
+            AlertDialog.Builder(activity).setMessage(activity.s(R.string.chat_clear_confirm))
+                .setPositiveButton(activity.s(R.string.chat_clear)) { _,_ ->
                     if (!pending) { game.write(game.profileKey("chatlog"),JSONArray()); renderAgain() }
-                    else activity.toast("请等当前回复完成后再清空")
-                }.setNegativeButton("取消",null).show()
+                    else activity.toast(activity.s(R.string.chat_clear_busy))
+                }.setNegativeButton(activity.s(R.string.action_cancel),null).show()
         }
     }
     private fun bubble(text: String, mine: Boolean): TextView? {
@@ -125,9 +125,9 @@ class NativeChat(private val activity: UiActivity) {
         val options = (0 until ids.length()).mapNotNull { i ->
             pool.find { it.getString("id") == ids.optString(i) && (0 until used.length()).none { j -> used.optString(j) == ids.optString(i) } }
         }
-        if (options.isEmpty()) { activity.toast("本轮话题已聊完，稍后再来"); return }
+        if (options.isEmpty()) { activity.toast(activity.s(R.string.chat_topics_done)); return }
         val labels = options.map { it.getString(if (game.normal) "textNormal" else "text") }.toTypedArray()
-        AlertDialog.Builder(activity).setTitle("选择话题").setItems(labels) { _,i ->
+        AlertDialog.Builder(activity).setTitle(activity.s(R.string.chat_choose_topic)).setItems(labels) { _,i ->
             val entry = options[i]
             val score = listOf("mood","electron","satiety","paraffin").map { game.stats.optDouble(it) }.average()
             val probability = if (entry.optString("kind") == "random") 0.5 else (0.35 + (score - 50) / 125).coerceIn(0.15,0.85)
@@ -141,7 +141,7 @@ class NativeChat(private val activity: UiActivity) {
             game.onMessage?.invoke(answer)
             activity.toast(effects.optString("toast"))
             renderAgain()
-        }.setNegativeButton("关闭",null).show()
+        }.setNegativeButton(activity.s(R.string.action_close),null).show()
     }
     private fun effect(text: String) {
         val rules = listOf(
@@ -212,7 +212,7 @@ class NativeChat(private val activity: UiActivity) {
                         game.onMessage?.invoke(reply)
                         saveRequestedFile(text,reply)
                     }
-                }.onFailure { activity.toast("回复失败 · " + it.message.orEmpty()) }
+                }.onFailure { activity.toast(activity.s(R.string.chat_reply_failed_fmt, it.message.orEmpty())) }
                 renderAgain()
             }
         }
@@ -221,8 +221,8 @@ class NativeChat(private val activity: UiActivity) {
         val pattern = Regex("""(?:保存|写成|写到|创建)[^\n]{0,20}?([\w\p{IsHan}][\w\p{IsHan}.-]*\.(?:md|txt|py|js|ts|html|css|cpp|c|java|json))""")
         val name = pattern.find(text)?.groupValues?.get(1) ?: return
         runCatching { File(File(game.home,"workspace").apply { mkdirs() },name).writeText(answer) }
-            .onSuccess { activity.toast("已保存到工作区 · $name") }
-            .onFailure { activity.toast("写入工作区失败") }
+            .onSuccess { activity.toast(activity.s(R.string.chat_saved_workspace_fmt, name)) }
+            .onFailure { activity.toast(activity.s(R.string.chat_write_failed)) }
     }
     private fun requestStream(cfg: JSONObject, history: JSONArray): String {
         val url = URL(cfg.optString("baseUrl","https://api.deepseek.com").trimEnd('/') + "/chat/completions")
@@ -262,7 +262,7 @@ class NativeChat(private val activity: UiActivity) {
                     }
                 }
             }
-            return output.toString().ifBlank { error("没有收到回复") }
+            return output.toString().ifBlank { error(activity.s(R.string.chat_no_reply)) }
         } finally { http.disconnect(); connection = null }
     }
     fun close() { closed = true; connection?.disconnect(); worker.shutdownNow() }

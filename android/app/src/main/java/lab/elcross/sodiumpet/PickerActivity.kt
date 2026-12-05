@@ -108,7 +108,7 @@ class PickerActivity : AppCompatActivity() {
                     try {
                         contentResolver.openInputStream(uri).use { input -> unzip(requireNotNull(input), dir) }
                         ensureSkinJson(id, dir)
-                        require(File(dir, "skin.json").isFile) { "未找到模型文件" }
+                        require(File(dir, "skin.json").isFile) { getString(R.string.picker_skin_missing_model) }
                         check(dir.renameTo(File(parent,id)))
                     } finally {
                         dir.deleteRecursively()
@@ -116,9 +116,9 @@ class PickerActivity : AppCompatActivity() {
                     JSONObject().put("name", id)
                 }
                 "mod" -> {
-                    require(ext == "json") { "只支持 .json 文件" }
+                    require(ext == "json") { getString(R.string.picker_mod_only_json) }
                     val text = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                        ?: throw IllegalStateException("无法读取文件")
+                        ?: throw IllegalStateException(getString(R.string.picker_read_failed))
                     val mod = JSONObject(text)
                     NativeGame.validateMod(mod)?.let { throw IllegalArgumentException(it) }
                     val dir = File(home, "mods").apply { mkdirs() }
@@ -128,7 +128,7 @@ class PickerActivity : AppCompatActivity() {
                     JSONObject().put("name", name)
                 }
                 "lrc" -> {
-                    require(ext == "lrc") { "只支持 .lrc 文件" }
+                    require(ext == "lrc") { getString(R.string.picker_lrc_only) }
                     val dir = File(home, "files").apply { mkdirs() }
                     contentResolver.openInputStream(uri).use { input ->
                         File(dir, original).outputStream().use { output -> input!!.copyTo(output) }
@@ -146,7 +146,7 @@ class PickerActivity : AppCompatActivity() {
                 }
             }
         } catch (err: Exception) {
-            failures.add("${displayName(uri)}：${err.message ?: "导入失败"}")
+            failures.add(displayName(uri) + "：" + (err.message ?: getString(R.string.picker_import_failed)))
             null
         }
     }
@@ -213,7 +213,7 @@ class PickerActivity : AppCompatActivity() {
         if (kind == "mod" && arr.length() > 0) NativeGame.reloadCatalog()
         val message = when {
             failures.isNotEmpty() -> failures.joinToString("\n")
-            kind == "mod" && arr.length() > 0 -> "已导入 ${arr.length()} 个 MOD"
+            kind == "mod" && arr.length() > 0 -> getString(R.string.picker_mod_imported, arr.length())
             else -> null
         }
         if (message != null) android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()

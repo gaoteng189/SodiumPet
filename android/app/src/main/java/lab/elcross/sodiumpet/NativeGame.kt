@@ -25,23 +25,29 @@ private fun JSONObject.fillMissing(defaults: JSONObject) {
 
 object NativeGame {
     private const val NS = "sodiumpet.android.v1"
-    private lateinit var store: AtomicFile
-    private lateinit var data: JSONObject
-    lateinit var home: File
+    private const val NOT_READY = "NativeGame 尚未初始化，请先在 Application.onCreate 里调用 NativeGame.init(context)"
+
+    private var storeRef: AtomicFile? = null
+    private val store: AtomicFile get() = storeRef ?: error(NOT_READY)
+    private var homeDir: File? = null
+    private var ready = false
+    private var data: JSONObject = JSONObject()
+    var home: File
+        get() = homeDir ?: error(NOT_READY)
+        private set(value) { homeDir = value }
+    var catalog: JSONObject = JSONObject()
         private set
-    lateinit var catalog: JSONObject
+    var state: JSONObject = JSONObject()
         private set
-    lateinit var state: JSONObject
-        private set
-    lateinit var config: JSONObject
+    var config: JSONObject = JSONObject()
         private set
     /** catalog.json 覆盖后、MOD 叠加前的快照，供编辑模式写回完整列表 */
     private var base: JSONObject = JSONObject()
     val baseItems get() = base.getJSONArray("items").rows()
     val baseJobs get() = base.getJSONArray("jobs").rows()
-    lateinit var profiles: JSONArray
+    var profiles: JSONArray = JSONArray()
         private set
-    lateinit var activeProfile: String
+    var activeProfile: String = ""
         private set
     var onConfigChanged: (() -> Unit)? = null
     var onMessage: ((String) -> Unit)? = null
@@ -55,7 +61,7 @@ object NativeGame {
     private var customEvent: JSONObject? = null
     private val barkTimes = mutableMapOf<String, Long>()
     private var playing = false
-    private lateinit var defaults: JSONObject
+    private var defaults: JSONObject = JSONObject()
     val items get() = catalog.getJSONArray("items").rows()
     val jobs get() = catalog.getJSONArray("jobs").rows()
     val stats get() = state.getJSONObject("stats")
@@ -79,9 +85,9 @@ object NativeGame {
     }
 
     @Synchronized fun init(context: Context) {
-        if (::state.isInitialized) return
+        if (ready) return
         home = File(context.filesDir, "pet").apply { mkdirs() }
-        store = AtomicFile(File(context.filesDir, "native-game.json"))
+        storeRef = AtomicFile(File(context.filesDir, "native-game.json"))
         defaults = context.resources.openRawResource(R.raw.game_catalog).bufferedReader().use { JSONObject(it.readText()) }
         reloadCatalog()
         data = try {
@@ -101,10 +107,11 @@ object NativeGame {
         val savedId = data.optString("$NS.active")
         activeProfile = profiles.rows().find { it.optString("id") == savedId }?.getString("id") ?: profiles.getJSONObject(0).getString("id")
         loadProfile()
+        ready = true
         flush()
     }
 
-    fun isReady(): Boolean = ::state.isInitialized
+    fun isReady(): Boolean = ready
 
     fun reloadCatalog() {
         catalog = JSONObject(defaults.toString())

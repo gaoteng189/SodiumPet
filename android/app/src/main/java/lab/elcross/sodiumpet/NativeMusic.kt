@@ -44,7 +44,7 @@ class NativeMusic(private val activity: UiActivity) {
         seek = null
         playButton = null
 
-        page.section("正在播放")
+        page.section(activity.s(R.string.music_now_playing))
         val card = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(page.dp(16), page.dp(14), page.dp(16), page.dp(14))
@@ -71,7 +71,7 @@ class NativeMusic(private val activity: UiActivity) {
             max = 1000
             progressTintList = ColorStateList.valueOf(page.colors.accent)
             thumbTintList = ColorStateList.valueOf(page.colors.accent)
-            contentDescription = "播放进度"
+            contentDescription = activity.s(R.string.music_progress)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
                     if (!fromUser) return
@@ -90,18 +90,18 @@ class NativeMusic(private val activity: UiActivity) {
         card.addView(seek)
         val controls = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
         card.addView(controls, LinearLayout.LayoutParams(-1, -2))
-        controls.addView(small("上一首") { PetMusic.previous() }, LinearLayout.LayoutParams(0, -2, 1f))
-        playButton = small("播放") { PetMusic.toggle() }
+        controls.addView(small(activity.s(R.string.music_previous)) { PetMusic.previous() }, LinearLayout.LayoutParams(0, -2, 1f))
+        playButton = small(activity.s(R.string.music_play)) { PetMusic.toggle() }
         controls.addView(playButton, LinearLayout.LayoutParams(0, -2, 1f).apply {
             marginStart = page.dp(6)
             marginEnd = page.dp(6)
         })
-        controls.addView(small("下一首") { PetMusic.next() }, LinearLayout.LayoutParams(0, -2, 1f))
+        controls.addView(small(activity.s(R.string.music_next)) { PetMusic.next() }, LinearLayout.LayoutParams(0, -2, 1f))
         val modes = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
         card.addView(modes, LinearLayout.LayoutParams(-1, -2).apply { topMargin = page.dp(6) })
-        modes.addView(modeButton({ "单曲循环 · " + if (PetMusic.loop) "开" else "关" })
+        modes.addView(modeButton({ activity.s(R.string.music_loop_fmt, activity.s(if (PetMusic.loop) R.string.state_on else R.string.state_off)) })
             { PetMusic.setLoop(!PetMusic.loop) }, LinearLayout.LayoutParams(0, -2, 1f))
-        modes.addView(modeButton({ "随机播放 · " + if (PetMusic.shuffle) "开" else "关" })
+        modes.addView(modeButton({ activity.s(R.string.music_shuffle_fmt, activity.s(if (PetMusic.shuffle) R.string.state_on else R.string.state_off)) })
             { PetMusic.setShuffle(!PetMusic.shuffle) }, LinearLayout.LayoutParams(0, -2, 1f).apply {
             marginStart = page.dp(6)
         })
@@ -110,7 +110,7 @@ class NativeMusic(private val activity: UiActivity) {
             progress = (PetMusic.volume * 100).toInt()
             progressTintList = ColorStateList.valueOf(page.colors.accent)
             thumbTintList = ColorStateList.valueOf(page.colors.accent)
-            contentDescription = "音量"
+            contentDescription = activity.s(R.string.music_volume)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
                     if (fromUser) PetMusic.setVolume(progress / 100f, persist = false)
@@ -124,25 +124,25 @@ class NativeMusic(private val activity: UiActivity) {
         }
         card.addView(volume)
         val lyricOn = NativeGame.config.optBoolean("lyricEnabled", false)
-        page.button("歌词浮窗 · " + if (lyricOn) "已开启" else "已关闭") {
+        page.button(activity.s(R.string.music_lyric_fmt, activity.s(if (lyricOn) R.string.state_opened else R.string.state_closed))) {
             val service = PetRuntime.service
-            if (service == null) activity.toast("请先启动桌宠") else service.toggleLyric()
+            if (service == null) activity.toast(activity.s(R.string.hint_start_pet_first)) else service.toggleLyric()
             activity.refresh()
         }
-        page.button("歌词样式与编辑模式") { activity.navigate("editor", "lyric") }
+        page.button(activity.s(R.string.music_lyric_style)) { activity.navigate("editor", "lyric") }
 
         val tracks = PetMusic.tracks()
         val favorites = PetMusic.favorites()
-        page.section(if (onlyFavorites) "我的歌单 · ${favorites.size} 首" else "全部歌曲 · ${tracks.size} 首")
-        if (tracks.isNotEmpty()) page.button(if (onlyFavorites) "显示全部歌曲" else "只看我的歌单") {
+        page.section(if (onlyFavorites) activity.s(R.string.music_my_playlist_fmt, favorites.size) else activity.s(R.string.music_all_tracks_fmt, tracks.size))
+        if (tracks.isNotEmpty()) page.button(if (onlyFavorites) activity.s(R.string.music_show_all) else activity.s(R.string.music_only_favorites)) {
             onlyFavorites = !onlyFavorites
             activity.refresh()
         }
         val shown = if (onlyFavorites) favorites else tracks
         if (tracks.isEmpty()) {
-            page.text("还没有音乐。点下方「导入音频」选择 mp3 / m4a / flac 等文件；同名 .lrc 会自动作为歌词。")
+            page.text(activity.s(R.string.music_empty))
         } else if (shown.isEmpty()) {
-            page.text("歌单还是空的。点歌曲右侧的 ☆ 收藏。")
+            page.text(activity.s(R.string.music_playlist_empty))
         }
         for (track in shown) {
             val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
@@ -155,11 +155,11 @@ class NativeMusic(private val activity: UiActivity) {
                 activity.refresh()
             }, LinearLayout.LayoutParams(page.dp(56), -2).apply { marginStart = page.dp(6) })
         }
-        page.section("导入")
-        page.button("导入音频") { activity.pick("audio") }
-        page.button("导入歌词（.lrc）") { activity.pick("lrc") }
-        page.text("音频与歌词放在同一目录、名字相同即可配对；歌词编码用 UTF-8。")
-        PetMusic.errorMessage?.let { page.text("播放器提示：$it") }
+        page.section(activity.s(R.string.music_import_section))
+        page.button(activity.s(R.string.music_import_audio)) { activity.pick("audio") }
+        page.button(activity.s(R.string.music_import_lyric)) { activity.pick("lrc") }
+        page.text(activity.s(R.string.music_import_hint))
+        PetMusic.errorMessage?.let { page.text(activity.s(R.string.music_player_hint_fmt, it)) }
         builtTrack = PetMusic.currentFile?.name
         builtList = signature()
         sync()
@@ -172,14 +172,14 @@ class NativeMusic(private val activity: UiActivity) {
             return
         }
         val file = PetMusic.currentFile
-        titleView?.text = file?.nameWithoutExtension ?: "未在播放"
+        titleView?.text = file?.nameWithoutExtension ?: activity.s(R.string.music_nothing_playing)
         val total = PetMusic.duration
         val position = PetMusic.position
         if (!dragging) {
             seek?.progress = if (total > 0) (position * 1000 / total).coerceIn(0, 1000) else 0
             timeView?.text = format(position) + " / " + format(total)
         }
-        playButton?.text = if (PetMusic.isPlaying) "暂停" else "播放"
+        playButton?.text = activity.s(if (PetMusic.isPlaying) R.string.music_pause else R.string.music_play)
     }
 
     private fun signature(): String =
