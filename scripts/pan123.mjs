@@ -17,13 +17,15 @@ const UPLOAD_POLL_MS = 1000
  */
 function hint(code, message) {
   const table = {
-    5113: '123 云盘未开通自用下载流量（或已用尽），需要在 123 后台购买流量包后再取直链',
+    5113: '免费账号每天只有 1GB 自用下载流量，超出后需要升级 VIP 或等次日恢复',
+    5066: '文件不存在，检查 fileId 是否为刚上传的那个',
     401: 'token 过期，重新获取即可',
   }
   const extra = table[code]
   return extra ? `${message}（${extra}）` : message
 }
 
+const ENABLED_HINTS = /已开启|已启用|已经开启|already/i
 /** 统一处理 123 的 `{code, message, data}` 信封：code 非 0 一律当失败，避免把错误当成空数据。 */
 async function call(path, { method = 'GET', token = '', body } = {}) {
   const headers = { Platform: PLATFORM, Accept: 'application/json' }
@@ -144,11 +146,83 @@ export async function findFile(token, parentFileId, fileName) {
   return matches[0] ?? null
 }
 
+/** 新建目录，返回它的 fileId。 */
+export async function mkdir(token, parentFileId, name) {
+  const data = await call('/upload/v1/file/mkdir', {
+    method: 'POST',
+    token,
+    body: { parentID: String(parentFileId), name },
+  })
+  const fileId = fileIdOf(data)
+  if (fileId) return fileId
+  const created = (await listFiles(token, parentFileId)).find((file) =>
+    Number(file.type) === 1 && fileNameOf(file) === name)
+  if (!created) throw new Error(`目录 ${name} 创建后没找到，检查权限`)
+  return created.fileId ?? created.FileId
+}
+
+/**
+ * 把 `/sodiumpet` 这样的路径解析成目录 id，缺的层级会自动创建。
+ * 传纯数字时当成已有目录 id 直接用。
+ */
+export async function resolveFolder(token, pathOrId = 'sodiumpet') {
+  const raw = String(pathOrId).trim()
+  if (/^\d+$/.test(raw)) return raw
+  const segments = raw.split('/').map((part) => part.trim()).filter(Boolean)
+  let parent = '0'
+  for (const name of segments) {
+    const found = (await listFiles(token, parent)).find((file) =>
+      Number(file.type) === 1 && fileNameOf(file).toLowerCase() === name.toLowerCase())
+    parent = found ? String(found.fileId ?? found.FileId) : await mkdir(token, parent, name)
+  }
+  return parent
+}
+
 export async function fetchDownloadUrl(token, fileId) {
   const data = await call(`/api/v1/file/download_info?fileId=${fileId}`, { token })
   const url = data.downloadUrl || data.DownloadUrl
   if (!url) throw new Error('download_info 没有返回 downloadUrl')
   return url
+}
+
+/**
+ * 直链空间是按目录启用的：对 `sodiumpet` 目录开一次，目录里的文件就能拿到稳定直链。
+ * 重复调用会返回「已开启」之类的错误码，这里当作成功。
+ */
+export async function enableDirectLink(token, folderId) {
+  try {
+    const data = await call('/api/v1/direct-link/enable', {
+      method: 'POST',
+      token,
+      body: { fileID: Number(folderId) },
+    })
+    return data.filename ?? ''
+  } catch (error) {
+    if (ENABLED_HINTS.test(error.message)) return ''
+    throw error
+  }
+}
+
+/** 稳定直链：`https://vip.123pan.cn/<uid>/<路径>/<文件名>`，不签名、不过期。 */
+export async function directLinkUrl(token, fileId) {
+  const data = await call(`/api/v1/direct-link/url?fileID=${fileId}`, { token })
+  const url = data.url || data.Url
+  if (!url) throw new Error('direct-link/url 没有返回 url')
+  return url
+}
+
+/** 同名文件换了内容后刷新 CDN 缓存，避免还下到旧包。 */
+export async function refreshDirectLinkCache(token) {
+  await call('/api/v1/direct-link/cache/refresh', { method: 'POST', token, body: {} })
+}
+
+/** 移到回收站（可恢复），用于同目录重名时腾位置。 */
+export async function trashFiles(token, fileIds) {
+  await call('/api/v1/file/trash', {
+    method: 'POST',
+    token,
+    body: { fileIDs: fileIds.map((id) => Number(id)) },
+  })
 }
 
 function fileIdOf(data) {
@@ -205,25 +279,47 @@ export async function uploadFile(token, parentFileId, filePath, fileName) {
   return { fileId, reused: false }
 }
 
-/** HEAD 一下直链，确认还在有效期内且大小对得上；不支持 HEAD 的 CDN 退回 Range 请求。 */
+/** 大小对不上是硬失败，不能重试。 */
+class SizeMismatch extends Error {}
+
+const RETRY_TIMES = 3
+const RETRY_DELAY_MS = 1200
+
+/**
+ * HEAD 一下直链，确认还在有效期内且大小对得上；不支持 HEAD 的 CDN 退回 Range 请求。
+ * 123 的 CDN 对连续请求会短暂 403/429，这里退避重试几次。
+ */
 export async function probe(url, expectedSize = 0) {
   const headers = { 'User-Agent': 'SodiumPet-release/1.0' }
   const check = (size, contentType) => {
     if (expectedSize > 0 && size > 0 && size !== expectedSize) {
-      throw new Error(`直链文件大小 ${size} 与本地 APK ${expectedSize} 不一致，可能指向别的包`)
+      throw new SizeMismatch(`直链文件大小 ${size} 与本地 APK ${expectedSize} 不一致，可能指向别的包`)
     }
     return { size, contentType }
   }
 
-  const head = await fetch(url, { method: 'HEAD', headers, redirect: 'follow' })
-  if (head.ok) {
-    return check(Number(head.headers.get('content-length') ?? 0), head.headers.get('content-type') ?? '')
+  const once = async () => {
+    const head = await fetch(url, { method: 'HEAD', headers, redirect: 'follow' })
+    if (head.ok) {
+      return check(Number(head.headers.get('content-length') ?? 0), head.headers.get('content-type') ?? '')
+    }
+    const ranged = await fetch(url, { headers: { ...headers, Range: 'bytes=0-0' }, redirect: 'follow' })
+    if (!ranged.ok) throw new Error(`HTTP ${ranged.status}`)
+    const total = Number(/\/\s*(\d+)\s*$/.exec(ranged.headers.get('content-range') ?? '')?.[1] ?? 0) ||
+      Number(ranged.headers.get('content-length') ?? 0)
+    await ranged.arrayBuffer()
+    return check(total, ranged.headers.get('content-type') ?? '')
   }
 
-  const ranged = await fetch(url, { headers: { ...headers, Range: 'bytes=0-0' }, redirect: 'follow' })
-  if (!ranged.ok) throw new Error(`直链探测失败：HTTP ${ranged.status}`)
-  const total = Number(/\/\s*(\d+)\s*$/.exec(ranged.headers.get('content-range') ?? '')?.[1] ?? 0) ||
-    Number(ranged.headers.get('content-length') ?? 0)
-  await ranged.arrayBuffer()
-  return check(total, ranged.headers.get('content-type') ?? '')
+  let lastError
+  for (let attempt = 1; attempt <= RETRY_TIMES; attempt++) {
+    try {
+      return await once()
+    } catch (error) {
+      if (error instanceof SizeMismatch) throw error
+      lastError = error
+      if (attempt < RETRY_TIMES) await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS * attempt))
+    }
+  }
+  throw new Error(`直链探测失败：${lastError?.message ?? '未知错误'}`)
 }

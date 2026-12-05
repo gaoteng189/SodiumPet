@@ -11,9 +11,9 @@
   口令鉴权、失败限流、支持 `Range` 断点续传；下载源优先 123 云盘直链，失效自动回落镜像
 - **自绘弹窗**：检查到新版本、下载进度都用与长按菜单同一套 `PetChoiceMenu` 悬浮卡片，
   不再出现系统 `AlertDialog`；`PetChoiceMenu` 新增 `message` / `progress` / `cancelable` 参数
-- **发版工具**：`scripts/publish-update.mjs` 一条命令上传 APK 并写清单；加 `--123` 会自动
-  上传到 123 云盘并取直链（`scripts/pan123.mjs` 走开放平台接口），取到后先校验
-  （默认比大小，`--verify-full` 比 `sha256`）再落清单，直链过期重跑即可刷新
+- **发版工具**：`scripts/publish-update.mjs` 一条命令完成分发：确保云盘 `sodiumpet` 目录存在并
+  开启「直链空间」，上传 APK（内容没变就复用），取 `cdn.123clouddisk.com/<uid>/sodiumpet/...`
+  这种**不签名、不过期**的稳定直链，校验后写进清单；取不到稳定直链才退回临时地址
 - CI：打 tag 后自动推送到更新服务器（需要 `UPDATE_TOKEN` secret），
   `secrets` 不能写在 `steps.if` 里，改用 job 级 `env` 判断
 - 英文界面补齐到更新相关文案，`PetTiming` 增加 `HOUR_MS`

@@ -70,14 +70,14 @@ SP_UPDATE_PASSWORD='<口令>' SP_PUBLIC_BASE='http://154.40.44.223:38733' bash i
 ## 发版
 
 ```bash
-# 全自动：123 云盘有同名同大小的包就直接取直链，没有就先上传
-SP_UPDATE_TOKEN='<口令>' PAN123_CLIENT_ID=... PAN123_CLIENT_SECRET=... PAN123_PARENT_ID=<目录 id> \
+# 全自动：确保 /sodiumpet 目录存在并开了直链空间 → 上传 APK（内容没变就复用）→ 取稳定直链 → 写清单
+SP_UPDATE_TOKEN='<口令>' PAN123_CLIENT_ID=... PAN123_CLIENT_SECRET=... PAN123_FOLDER=sodiumpet \
   npm run update:publish -- --123 --verify-full
 
 # 直链手动给（123 网页上传后复制）
-SP_UPDATE_TOKEN='<口令>' npm run update:publish -- --url 'https://.../SodiumPet-0.4.2-android.apk'
+SP_UPDATE_TOKEN='<口令>' npm run update:publish -- --url 'https://.../SodiumPet-0.4.3-android.apk'
 
-# 只刷新直链（不重传镜像，沿用服务器上已有的包）
+# 只刷新清单里的直链（不重传镜像，沿用服务器上已有的包）
 SP_UPDATE_TOKEN='<口令>' PAN123_CLIENT_ID=... PAN123_CLIENT_SECRET=... npm run update:link
 
 # 只发镜像，客户端走 VPS 下载
@@ -90,23 +90,39 @@ SP_UPDATE_TOKEN='<口令>' npm run update:publish
 - 上传的文件名固定为 `SodiumPet-<版本>-android.apk`，镜像就是 `/dl/` 下这个名字。
 - 给了直链就一定校验：默认 `HEAD` 比对大小，加 `--verify-full` 会把直链整个下载下来比 `sha256`。
   校验不过直接失败，不会把错链接写进清单。
+- 123 同目录不允许重名，内容变了要么换版本号（推荐），要么加 `--replace`：
+  脚本会把旧文件移进回收站再传，并刷新直链缓存。
 - 想先看流程不动服务器：加 `--dry-run`。
 - 只更新清单、不传镜像：加 `--no-mirror`（服务器上已有同名镜像时会继续引用它，`npm run update:link` 就是这个组合）。
 - 想回滚或重发旧版本加 `--force`（服务器默认拒绝更低 `versionCode`）。
 - 每次成功写进清单的直链会追加到 `.123-links.jsonl`（已在 `.gitignore` 里），方便排查历史。
 
-### 123 云盘凭据
+### 123 云盘：目录 → 直链空间 → 稳定直链
 
-直链由 123 开放平台接口现取，不走网页：
+发版脚本按这个顺序走，全部走开放平台接口：
+
+1. `GET /api/v2/file/list` 在根目录找 `sodiumpet`，没有就 `POST /upload/v1/file/mkdir` 建一个；
+2. `POST /api/v1/direct-link/enable`（参数 `fileID` = **目录** id）为该目录开启直链空间，
+   重复调用返回「已开启」时按成功处理；
+3. `POST /upload/v1/file/create` + `get_upload_url` + `PUT` + `upload_complete` 上传 APK
+   （命中秒传会跳过）；目录里已有同名同 `etag`（md5）的文件就直接复用；
+4. `GET /api/v1/direct-link/url?fileID=<文件 id>` 取**稳定直链**，
+   形如 `https://<uid>.cdn.123clouddisk.com/<uid>/sodiumpet/SodiumPet-0.4.3-android.apk`
+   —— 不签名、不带过期时间，可以直接写进更新清单当分发地址；
+5. 拿不到稳定直链（比如该账号没开直链空间）时才退回
+   `GET /api/v1/file/download_info`，那是带 `t=` 签名的临时地址，几天后会失效。
 
 | 变量 | 用途 |
 | --- | --- |
 | `PAN123_CLIENT_ID` / `PAN123_CLIENT_SECRET` | 开放平台应用的 clientID / clientSecret |
-| `PAN123_PARENT_ID` | 目标目录 id（`0` 为根目录，没有就传根目录再按文件名找） |
+| `PAN123_FOLDER` | 云盘目录路径，默认 `sodiumpet`（支持 `a/b` 多级，会自动建；写纯数字则当成已有目录 id） |
 | `PAN123_TOKEN` | 可选，直接给 access_token，跳过申请接口 |
 
 `access_token` 接口有频率限制，所以脚本会把 token 连同 `expiredAt` 缓存到 `.123-token.json`
 （已 gitignore），到期前 5 分钟才重新申请；也可以先用 `PAN123_TOKEN` 顶一段时间。
+
+> 直链流量：`download_info` 的临时地址走「自用下载流量」，免费账号每天 1 GB；
+> 直链空间（`direct-link`）的流量单独计，用量看 `GET /api/v1/direct-link/traffic` 日志接口。
 
 也可以在 `android/local.properties`（已在 `.gitignore` 里）写同义的小写键，
 本机发版就不用每次导出环境变量：
@@ -114,23 +130,23 @@ SP_UPDATE_TOKEN='<口令>' npm run update:publish
 ```properties
 pan123ClientId=...
 pan123ClientSecret=...
-pan123ParentId=44846618
+pan123Folder=sodiumpet
 pan123Token=...
 ```
 
 用的是这几个接口：`/api/v1/access_token` 换 token（body 字段是 `clientID` / `clientSecret`）、
-`/api/v2/file/list` 找同名文件、
+`/api/v2/file/list` 找同名文件、`/upload/v1/file/mkdir` 建目录、
 `/upload/v1/file/create` + `get_upload_url` + `PUT` + `upload_complete` 上传（命中秒传会跳过）、
-`/api/v1/file/download_info` 取直链。实现在 [scripts/pan123.mjs](../scripts/pan123.mjs)。
+`/api/v1/direct-link/enable` + `/api/v1/direct-link/url` 取稳定直链，
+取不到时才 `fallback` 到 `/api/v1/file/download_info`。实现在 [scripts/pan123.mjs](../scripts/pan123.mjs)。
 判断「是不是同一个包」用的是 123 返回的 `etag`（即 md5）与本地 APK 的 md5，比大小更可靠。
 
-> **`download_info` 需要「自用下载流量」**。没开通 / 用尽时会返回
-> `code=5113 自用下载流量不足`，此时脚本会提示并降级成「只发服务器镜像」；
-> 如果本次调用的目的就是刷新直链（`npm run update:link`），会直接中止，
-> 避免把清单里已有的 123 地址冲掉。买好流量后重跑即可，已上传的包不会重传。
+> 若 `download_info` 返回 `code=5113 自用下载流量不足`（免费账号每天 1 GB），
+> 脚本会提示并降级成「只发服务器镜像」；如果本次目的就是刷新直链（`npm run update:link`），
+> 会直接中止，避免把清单里已有的 123 地址冲掉。
 
-注意：`download_info` 给的直链有时效，过期后客户端会回落到服务器镜像。
-想换新链接不必重传，重跑一次 `npm run update:link` 即可刷新清单里的 `url`。
+稳定直链不签名也不过期，只有这两种情况才需要重跑 `npm run update:link`：
+目录路径变了，或者文件被替换（`--replace` 后会刷新 CDN 缓存，一般不用手动重跑）。
 
 ## 安全与运维
 

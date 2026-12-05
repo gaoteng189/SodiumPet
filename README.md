@@ -118,16 +118,15 @@ Android 包（桌面版不构建），配置了签名 secrets 会自动把 APK �
    - 签名包必须用同一个 `CN=SodiumPet` 证书，否则老版本无法覆盖安装
 5. 手动发布（CI 没签名，或要补传时）：`node scripts/publish-release.mjs v<版本>`
 6. **推送到更新服务器**：`SP_UPDATE_TOKEN=<口令> npm run update:publish -- --123 --verify-full`
-   （配了 `PAN123_CLIENT_ID` / `PAN123_CLIENT_SECRET` 时会自动上传到 123 云盘并取直链；
-   目录 id 用 `PAN123_PARENT_ID` 指定；不传直链就只发服务器镜像）
+   （配了 `PAN123_CLIENT_ID` / `PAN123_CLIENT_SECRET` 时会自动把 APK 传到云盘 `sodiumpet` 目录、
+   为该目录开启直链空间并取稳定直链；目录名用 `PAN123_FOLDER` 改；不传直链就只发服务器镜像）
    - CI 在打 tag 且配了 `UPDATE_TOKEN` 时会自动跑这一步，123 凭据放在
-     `PAN123_CLIENT_ID` / `PAN123_CLIENT_SECRET` secret 与 `PAN123_PARENT_ID` variable 里；
-     本机也可以把 `pan123ClientId` / `pan123ClientSecret` / `pan123ParentId`
+     `PAN123_CLIENT_ID` / `PAN123_CLIENT_SECRET` secret 与 `PAN123_FOLDER` variable 里；
+     本机也可以把 `pan123ClientId` / `pan123ClientSecret` / `pan123Folder`
      写进 `android/local.properties`（已 gitignore）
-   - 123 的 `download_info` 要「自用下载流量」，没开通时会降级成只发镜像并给出提示
-   - 直链过期后 `npm run update:link` 刷新清单，不会重传包
-7. **同步 123 云盘**：在本机浏览器打开 <https://yun.123pan.cn/?homeFilePath=44846618>，
-   把同一份 APK 上传到该目录，保证与 Release 版本一致（第 6 步已用 `--123` 上传过可跳过）
+   - 123 同目录不允许重名：换版本号即可；确实要覆盖同名旧包就加 `--replace`（旧包移入回收站）
+7. **同步 123 云盘**：第 6 步已经用 `--123` 传过就不用了；手动补传时把 APK 放进同一目录，
+   保证与 Release 版本一致
 
 ## 上游同步
 

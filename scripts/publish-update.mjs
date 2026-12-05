@@ -6,7 +6,8 @@
  *   SP_UPDATE_TOKEN=... node scripts/publish-update.mjs --url 'https://.../SodiumPet-0.4.2-android.apk'
  *
  * `--123` 需要 123 云盘开放平台的应用凭据（PAN123_CLIENT_ID / PAN123_CLIENT_SECRET）
- * 和目标目录（PAN123_PARENT_ID，0 表示根目录）。目录里没有同名文件就先上传，有就直接取直链。
+ * 云盘目录默认 `sodiumpet`（PAN123_FOLDER，支持 a/b 多级，会自动创建并开启直链空间）。
+ * 目录里没有同名文件就先上传，有就直接取稳定直链。
  */
 import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -14,7 +15,18 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
-import { fetchDownloadUrl, findFile, probe, resolveToken, uploadFile } from './pan123.mjs'
+import {
+  directLinkUrl,
+  enableDirectLink,
+  fetchDownloadUrl,
+  findFile,
+  probe,
+  refreshDirectLinkCache,
+  resolveFolder,
+  resolveToken,
+  trashFiles,
+  uploadFile,
+} from './pan123.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const LINK_LOG = join(root, '.123-links.jsonl')
@@ -94,13 +106,12 @@ function summarizeNotes(markdown, limit = 600) {
   return text.length > limit ? `${text.slice(0, limit)}…` : text
 }
 
-/** 从 123 云盘取直链：目录里已有内容完全一致的文件就复用，否则先上传。 */
+/** 从 123 云盘取直链：先确保 /sodiumpet 目录开了直链空间，再上传/复用文件拿稳定直链。 */
 async function resolveFrom123(apk, fileName) {
   const props = localProperties()
   const clientId = arg('client-id', process.env.PAN123_CLIENT_ID || props.pan123ClientId || '')
   const clientSecret = arg('client-secret', process.env.PAN123_CLIENT_SECRET || props.pan123ClientSecret || '')
   if (!clientId || !clientSecret) throw new Error('缺少 PAN123_CLIENT_ID / PAN123_CLIENT_SECRET')
-  const folder = arg('folder', process.env.PAN123_PARENT_ID || props.pan123ParentId || '0')
   // access_token 有调用频率限制，缓存到本地文件复用；也可以直接用 PAN123_TOKEN 跳过申请
   const token = await resolveToken({
     clientId,
@@ -108,35 +119,68 @@ async function resolveFrom123(apk, fileName) {
     token: arg('pan-token', process.env.PAN123_TOKEN || props.pan123Token || ''),
     cacheFile: TOKEN_CACHE,
   })
+  const folderPath = arg('folder', process.env.PAN123_FOLDER || props.pan123Folder || props.pan123ParentId || 'sodiumpet')
+  const folder = await resolveFolder(token, folderPath)
+  console.log(`123 云盘目录 ${folderPath} → fileId ${folder}`)
+
+  // 直链空间按目录启用，启用后目录里的文件才有稳定的 vip.123pan.cn 直链
+  const enabled = await enableDirectLink(token, folder)
+  if (enabled) console.log(`已为目录 ${enabled} 开启直链空间`)
+
   const etag = createHash('md5').update(readFileSync(apk)).digest('hex')
   const existing = await findFile(token, folder, fileName)
+  let fileId
   if (existing) {
-    const fileId = existing.fileId ?? existing.FileId
-    // 用 md5 判断是不是同一个包，比只看大小可靠
+    fileId = String(existing.fileId ?? existing.FileId)
     if (String(existing.etag ?? '').toLowerCase() === etag) {
-      console.log(`123 云盘已有同一份 ${fileName}（fileId ${fileId}），直接取直链`)
-      return fetchDownloadUrl(token, fileId)
+      console.log(`目录里已有同一份 ${fileName}（fileId ${fileId}），直接取直链`)
+    } else {
+      console.log(`目录里的 ${fileName} 内容不是这一版（etag ${String(existing.etag ?? '').slice(0, 8)}…）`)
+      if (!flag('replace')) {
+        throw new Error('123 云盘同目录不允许重名：换个版本号，或加 --replace 把旧文件移进回收站再传')
+      }
+      await trashFiles(token, [fileId])
+      console.log(`旧文件 ${fileName} 已移入回收站`)
+      fileId = ''
     }
-    console.log(`123 云盘上的 ${fileName} 内容不是这一版（etag ${String(existing.etag ?? '').slice(0, 8)}…），重新上传`)
-  } else {
-    console.log(`123 云盘没有 ${fileName}，开始上传`)
   }
 
-  const uploaded = await uploadFile(token, folder, apk, fileName)
-  console.log(`已上传到 123 云盘（fileId ${uploaded.fileId}${uploaded.reused ? '，秒传' : ''}）`)
-  return fetchDownloadUrl(token, uploaded.fileId)
+  if (!fileId) {
+    const uploaded = await uploadFile(token, folder, apk, fileName)
+    fileId = uploaded.fileId
+    console.log(`已上传到 123 云盘（fileId ${fileId}${uploaded.reused ? '，秒传' : ''}）`)
+    // 换了内容后刷新缓存，避免直链还吐旧包
+    await refreshDirectLinkCache(token).catch(() => {})
+  }
+  // 稳定直链优先；个别账号没开直链空间时退回带签名的临时地址
+  try {
+    return await directLinkUrl(token, fileId)
+  } catch (error) {
+    console.warn(`稳定直链取不到（${error.message}），回退到临时下载地址`)
+    return fetchDownloadUrl(token, fileId)
+  }
 }
 
 async function verifyLink(url, apk, size, full) {
   const info = await probe(url, size)
   console.log(`直链可用（HTTP 200，${(info.size / 1048576).toFixed(2)} MB）`)
   if (!full) return
-  const response = await fetch(url, { headers: { 'User-Agent': 'SodiumPet-release/1.0' } })
-  if (!response.ok) throw new Error(`下载直链失败：HTTP ${response.status}`)
-  const remote = createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex')
   const local = digest(apk)
-  if (remote !== local) throw new Error(`直链内容与本地 APK 不一致（${remote.slice(0, 12)}… ≠ ${local.slice(0, 12)}…）`)
-  console.log('直链内容与本地 APK 的 sha256 一致')
+  let lastError
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const response = await fetch(url, { headers: { 'User-Agent': 'SodiumPet-release/1.0' } })
+      if (!response.ok) throw new Error(`下载直链失败：HTTP ${response.status}`)
+      const remote = createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex')
+      if (remote !== local) throw new Error(`直链内容与本地 APK 不一致（${remote.slice(0, 12)}… ≠ ${local.slice(0, 12)}…）`)
+      console.log('直链内容与本地 APK 的 sha256 一致')
+      return
+    } catch (error) {
+      lastError = error
+      if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 1500 * attempt))
+    }
+  }
+  throw lastError
 }
 
 async function main() {
