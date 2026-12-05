@@ -96,4 +96,3 @@ APK 位于 `android/app/build/outputs/apk/debug/app-debug.apk`。已有本地签
 - 轮询、心跳等时间常量集中在 `PetTiming.kt`，避免散落的裸数字（如 `150L` / `1000L`）。
 - 切换语言：系统设置里改语言，或用 `adb shell cmd locale set-app-locales lab.elcross.sodiumpet --locales en-US`
   只改本应用。
-

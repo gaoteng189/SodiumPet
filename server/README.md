@@ -122,6 +122,7 @@ SP_UPDATE_TOKEN='<口令>' npm run update:publish
 （已 gitignore），到期前 5 分钟才重新申请；也可以先用 `PAN123_TOKEN` 顶一段时间。
 
 > **流量怎么算**（2026-12-05 在本项目账号上实测）：
+>
 > - 直链空间（`direct-link/url` 那种 `cdn.123clouddisk.com/...` 地址）下载**不占用**
 >   「自用下载流量」——完整下一次 10.35 MB 的 APK，`/api/v1/user/info` 的 `directTraffic` 前后一致。
 > - `download_info` 那种带 `t=` 签名的临时地址才走「自用下载流量」，免费账号 1 GB/天
