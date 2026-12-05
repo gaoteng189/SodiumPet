@@ -117,6 +117,9 @@
     <string name="music_playlist_empty">歌单还是空的。点歌曲右侧的 ☆ 收藏。</string>
     <string name="music_import_section">导入</string>
     <string name="music_import_audio">导入音频</string>
+  <string name="music_import_folder">导入音乐文件夹</string>
+  <string name="music_folder_default">音乐</string>
+  <string name="picker_music_imported">已导入 %1$d 首</string>
     <string name="music_import_lyric">导入歌词（.lrc）</string>
     <string name="music_import_hint">音频与歌词放在同一目录、名字相同即可配对；歌词编码用 UTF-8。</string>
     <string name="music_player_hint_fmt">播放器提示：%1$s</string>

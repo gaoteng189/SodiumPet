@@ -116,6 +116,9 @@
     <string name="music_playlist_empty">Playlist is empty. Tap ☆ next to a track.</string>
     <string name="music_import_section">Import</string>
     <string name="music_import_audio">Import audio</string>
+  <string name="music_import_folder">Import music folder</string>
+  <string name="music_folder_default">Music</string>
+  <string name="picker_music_imported">Imported %1$d songs</string>
     <string name="music_import_lyric">Import lyrics (.lrc)</string>
     <string name="music_import_hint">Put the lyrics next to the audio with the same name; use UTF-8.</string>
     <string name="music_player_hint_fmt">Player: %1$s</string>

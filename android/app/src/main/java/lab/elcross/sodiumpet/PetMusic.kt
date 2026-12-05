@@ -103,20 +103,32 @@ object PetMusic {
 
     // ------------------------------------------------------------ 播放列表
 
+    /** 音乐库根目录；子文件夹也算同一库的不同分组 */
+    private fun libraryRoot(): File = File(NativeGame.home, "files")
+
     fun tracks(): List<File> {
-        val dir = File(NativeGame.home, "files")
-        return dir.listFiles()
-            ?.filter { it.isFile && it.extension.lowercase() in audioExtensions }
-            ?.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-            .orEmpty()
+        val root = libraryRoot()
+        return root.walkTopDown()
+            .onEnter { !it.name.startsWith(".") }
+            .filter { it.isFile && it.extension.lowercase() in audioExtensions }
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { relativePath(it) })
+            .toList()
     }
 
-    fun favorites(): List<File> = tracks().filter { it.name in favorites }
+    /** 相对音乐库根目录的路径，用来区分不同文件夹里的同名歌曲 */
+    fun relativePath(file: File): String =
+        file.relativeToOrNull(libraryRoot())?.invariantSeparatorsPath ?: file.name
 
-    fun isFavorite(file: File): Boolean = file.name in favorites
+    /** 歌曲所在子文件夹，根目录返回空串 */
+    fun folderOf(file: File): String = relativePath(file).substringBeforeLast('/', "")
+
+    fun favorites(): List<File> = tracks().filter { isFavorite(it) }
+
+    fun isFavorite(file: File): Boolean = relativePath(file) in favorites
 
     fun toggleFavorite(file: File) {
-        if (!favorites.remove(file.name)) favorites.add(file.name)
+        val key = relativePath(file)
+        if (!favorites.remove(key)) favorites.add(key)
         revision++
         saveState()
         notifyListeners()
@@ -313,11 +325,12 @@ object PetMusic {
     }
 
     private fun sidecar(file: File): File? {
-        val dir = file.parentFile ?: return null
         val base = file.nameWithoutExtension
-        return dir.listFiles()?.firstOrNull {
+        fun find(dir: File?): File? = dir?.listFiles()?.firstOrNull {
             it.isFile && it.extension.equals("lrc", true) && it.nameWithoutExtension.equals(base, true)
         }
+        // 先看歌曲所在文件夹，再看音乐库根目录
+        return find(file.parentFile) ?: find(libraryRoot())
     }
 
     private fun parseLrc(raw: String): List<LyricLine> {

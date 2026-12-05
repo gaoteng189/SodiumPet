@@ -64,6 +64,7 @@ class NativeMusic(private val activity: UiActivity) {
             page.section(activity.s(R.string.music_empty_title))
             page.text(activity.s(R.string.music_empty_hint))
         }
+        page.button(activity.s(R.string.music_import_folder)) { activity.pick("folder") }
         page.button(activity.s(R.string.music_import_audio)) { activity.pick("audio") }
         page.button(activity.s(R.string.music_import_lyric)) { activity.pick("lrc") }
         page.text(activity.s(R.string.music_lyric_hint))
@@ -87,7 +88,10 @@ class NativeMusic(private val activity: UiActivity) {
                 build()
             }
             if (shown.isEmpty()) page.text(activity.s(R.string.music_playlist_empty))
-            for (track in shown) addTrack(track)
+            for ((folder, list) in shown.groupBy { PetMusic.folderOf(it) }) {
+                if (folder.isNotEmpty()) page.section(folder)
+                for (track in list) addTrack(track)
+            }
         }
         sync()
     }
