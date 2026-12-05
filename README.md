@@ -120,8 +120,8 @@ Android 包（桌面版不构建），配置了签名 secrets 会自动把 APK �
 6. **推送到更新服务器**：`SP_UPDATE_TOKEN=<口令> npm run update:publish -- --123 --verify-full`
    （配了 `PAN123_CLIENT_ID` / `PAN123_CLIENT_SECRET` 时会自动把 APK 传到云盘 `sodiumpet` 目录、
    为该目录开启直链空间并取稳定直链；目录名用 `PAN123_FOLDER` 改；不传直链就只发服务器镜像）
-   - CI 在打 tag 且配了 `UPDATE_TOKEN` 时会自动跑这一步，123 凭据放在
-     `PAN123_CLIENT_ID` / `PAN123_CLIENT_SECRET` secret 与 `PAN123_FOLDER` variable 里；
+   - CI 在打 tag 且配了 `UPDATE_TOKEN` 时会自动跑这一步：123 凭据放在
+     `PAN123_CLIENT_ID` / `PAN123_CLIENT_SECRET` secret 里，目录固定为 `sodiumpet`；
      本机也可以把 `pan123ClientId` / `pan123ClientSecret` / `pan123Folder`
      写进 `android/local.properties`（已 gitignore）
    - 123 同目录不允许重名：换版本号即可；确实要覆盖同名旧包就加 `--replace`（旧包移入回收站）

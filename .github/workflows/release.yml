@@ -134,8 +134,9 @@ jobs:
         continue-on-error: true
         env:
           SP_UPDATE_TOKEN: ${{ env.UPDATE_TOKEN }}
-          SP_UPDATE_SERVER: ${{ vars.UPDATE_SERVER || 'http://154.40.44.223:38733' }}
+          # 与 APK 里 BuildConfig.UPDATE_SERVER 保持一致；不是机密，直接写死
+          SP_UPDATE_SERVER: http://154.40.44.223:38733
           PAN123_CLIENT_ID: ${{ secrets.PAN123_CLIENT_ID }}
           PAN123_CLIENT_SECRET: ${{ secrets.PAN123_CLIENT_SECRET }}
-          PAN123_FOLDER: ${{ vars.PAN123_FOLDER || 'sodiumpet' }}
+          PAN123_FOLDER: sodiumpet
         run: node scripts/publish-update.mjs --apk "${{ steps.apk.outputs.path }}" --123 --verify-full
