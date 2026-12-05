@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "xiaona-pet",
   "version": "0.4.3",
   "private": true,
@@ -14,6 +14,7 @@
     "test:ipc": "node test/ipc-guard.test.mjs",
     "test:sse": "node test/sse.test.mjs",
     "test": "npm run build:main && npm run test:path && npm run test:ipc && npm run test:sse",
+    "lint:md": "markdownlint-cli2",
     "build:android-assets": "node scripts/build-android-apk.mjs :app:preparePetAssets",
     "android:apk": "node scripts/build-android-apk.mjs assembleDebug",
     "android:apk:release": "node scripts/build-android-apk.mjs assembleRelease",
@@ -26,7 +27,6 @@
     "postinstall": "node scripts/ensure-electron.mjs",
     "dist:nsis": "npm run pack && node scripts/make-zip.mjs && electron-builder --win nsis --x64 --prepackaged release/win-unpacked"
   },
-  "dependencies": {},
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
@@ -35,6 +35,7 @@
     "electron": "^45.6.0",
     "electron-builder": "^24.13.3",
     "live2dcubismcore": "^1.0.2",
+    "markdownlint-cli2": "^0.24.2",
     "pixi-live2d-display": "0.4.0",
     "pixi.js": "6.5.10",
     "react": "^19.3.1",
