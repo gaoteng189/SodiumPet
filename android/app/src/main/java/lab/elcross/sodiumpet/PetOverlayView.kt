@@ -4,7 +4,6 @@ import android.content.Context
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
-import android.view.WindowManager
 import android.widget.FrameLayout
 
 class PetOverlayView(context: Context, private val service: OverlayService) : FrameLayout(context) {
@@ -36,11 +35,8 @@ class PetOverlayView(context: Context, private val service: OverlayService) : Fr
         }
         override fun onScroll(first: MotionEvent?, e: MotionEvent, dx: Float, dy: Float): Boolean {
             if (first == null || pinched) return false
-            val lp = layoutParams as WindowManager.LayoutParams
-            lp.x = startX + (e.rawX - first.rawX).toInt()
-            lp.y = startY + (e.rawY - first.rawY).toInt()
             moved = true
-            service.updateOverlayLayout(lp, false)
+            service.movePet(startX + (e.rawX - first.rawX).toInt(), startY + (e.rawY - first.rawY).toInt(), false)
             return true
         }
     })
@@ -58,9 +54,8 @@ class PetOverlayView(context: Context, private val service: OverlayService) : Fr
     override fun onInterceptTouchEvent(ev: MotionEvent) = true
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            val lp = layoutParams as WindowManager.LayoutParams
-            startX = lp.x
-            startY = lp.y
+            startX = service.petX
+            startY = service.petY
             moved = false
             pinched = false
         }
@@ -69,7 +64,7 @@ class PetOverlayView(context: Context, private val service: OverlayService) : Fr
         pinch.onTouchEvent(event)
         drag.onTouchEvent(event)
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
-            if (moved) service.updateOverlayLayout(layoutParams as WindowManager.LayoutParams, true)
+            if (moved) service.movePet(service.petX, service.petY, true)
         }
         return true
     }

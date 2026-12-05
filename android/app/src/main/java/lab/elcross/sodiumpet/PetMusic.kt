@@ -66,12 +66,13 @@ object PetMusic {
 
     data class LyricLine(val at: Int, val text: String)
 
-    val isPlaying: Boolean get() = runCatching { player?.isPlaying == true }.getOrDefault(false)
+    private val readyPlayer: MediaPlayer? get() = if (preparing) null else player
+    val isPlaying: Boolean get() = runCatching { readyPlayer?.isPlaying == true }.getOrDefault(false)
     val isLoaded: Boolean get() = current != null
     val currentFile: File? get() = current
     val errorMessage: String? get() = error
-    val position: Int get() = runCatching { player?.currentPosition ?: 0 }.getOrDefault(0)
-    val duration: Int get() = runCatching { player?.duration ?: 0 }.getOrDefault(0)
+    val position: Int get() = runCatching { readyPlayer?.currentPosition ?: 0 }.getOrDefault(0)
+    val duration: Int get() = runCatching { readyPlayer?.duration ?: 0 }.getOrDefault(0)
     val title: String get() = current?.nameWithoutExtension.orEmpty()
 
     private val ticker = object : Runnable {
@@ -140,6 +141,7 @@ object PetMusic {
             )
             next.setDataSource(file.path)
             next.setOnPreparedListener { media ->
+                if (media !== player) return@setOnPreparedListener
                 preparing = false
                 media.setVolume(volume, volume)
                 media.isLooping = loop
@@ -149,9 +151,13 @@ object PetMusic {
                 }
             }
             next.setOnCompletionListener {
-                if (!loop) playRelative(1)
+                if (it === player && !loop) playRelative(1)
             }
-            next.setOnErrorListener { _, what, extra ->
+            next.setOnErrorListener { media, what, extra ->
+                if (media !== player) return@setOnErrorListener true
+                player = null
+                media.release()
+                abandonFocus()
                 preparing = false
                 error = "播放失败（$what/$extra）"
                 notifyListeners()
@@ -163,7 +169,8 @@ object PetMusic {
         } catch (err: Exception) {
             preparing = false
             error = "播放失败：${err.message ?: err.javaClass.simpleName}"
-            stopInternal(cancelNotification = true)
+            player = null
+            next.release()
             notifyListeners()
         }
     }
@@ -223,14 +230,14 @@ object PetMusic {
 
     fun setVolume(value: Float, persist: Boolean = true) {
         volume = value.coerceIn(0f, 1f)
-        player?.setVolume(volume, volume)
+        readyPlayer?.setVolume(volume, volume)
         if (persist) saveState()
         notifyListeners()
     }
 
     fun setLoop(enabled: Boolean) {
         loop = enabled
-        player?.isLooping = enabled
+        readyPlayer?.isLooping = enabled
         saveState()
         updateNotification()
         notifyListeners()
@@ -252,7 +259,11 @@ object PetMusic {
     }
 
     private fun start(media: MediaPlayer) {
-        if (!requestFocus()) { error = "其他应用正在使用音频输出"; return }
+        if (!requestFocus()) {
+            error = "其他应用正在使用音频输出"
+            notifyListeners()
+            return
+        }
         media.start()
         autoPlay = true
         error = null
@@ -263,7 +274,6 @@ object PetMusic {
 
     private fun stopInternal(cancelNotification: Boolean) {
         handler.removeCallbacks(ticker)
-        runCatching { player?.stop() }
         runCatching { player?.release() }
         player = null
         current = null

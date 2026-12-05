@@ -33,8 +33,8 @@ class LyricOverlayView(
         text = "✕"
         textSize = 14f
         gravity = Gravity.CENTER
-        setPadding(dp(10), dp(10), dp(10), dp(10))
         isClickable = true
+        isFocusable = true
         contentDescription = "关闭歌词浮窗"
         setOnClickListener { onClose() }
     }
@@ -47,13 +47,17 @@ class LyricOverlayView(
     private var moved = false
 
     init {
-        setPadding(dp(14), dp(8), dp(6), dp(8))
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { onTap() }
+        label.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        setPadding(dp(14), dp(5), dp(6), dp(5))
         background = pill
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
-            addView(close, LinearLayout.LayoutParams(dp(32), dp(32)))
+            addView(close, LinearLayout.LayoutParams(dp(48), dp(48)))
         }
         addView(row, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
@@ -71,8 +75,14 @@ class LyricOverlayView(
     }
 
     fun setLine(text: String) {
-        if (label.text?.toString() != text) label.text = text
+        if (label.text?.toString() != text) {
+            label.text = text
+            contentDescription = "$text，暂停或继续播放"
+        }
     }
+
+    val preferredHeight: Int
+        get() = maxOf(dp(48), label.paint.fontMetricsInt.run { bottom - top }) + paddingTop + paddingBottom
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
@@ -96,10 +106,7 @@ class LyricOverlayView(
                 return true
             }
             MotionEvent.ACTION_UP -> {
-                if (moved) onDrag(0, 0, true) else {
-                    onTap()
-                    performClick()
-                }
+                if (moved) onDrag(0, 0, true) else performClick()
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
@@ -108,11 +115,6 @@ class LyricOverlayView(
             }
         }
         return super.onTouchEvent(event)
-    }
-
-    override fun performClick(): Boolean {
-        super.performClick()
-        return true
     }
 
     private fun withAlpha(color: Int, alpha: Int): Int = (alpha shl 24) or (color and 0x00FFFFFF)

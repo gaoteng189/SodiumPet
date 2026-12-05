@@ -41,7 +41,7 @@ class NativeAvatarView(context: Context) : FrameLayout(context) {
         surface.setEGLContextClientVersion(2)
         surface.setEGLConfigChooser(8, 8, 8, 8, 16, 0)
         surface.holder.setFormat(PixelFormat.TRANSLUCENT)
-        surface.setZOrderOnTop(true)
+        // Keep Live2D below sibling views so the character's menu can draw over it.
         surface.setRenderer(renderer)
         surface.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
         addView(surface, LayoutParams(-1, -1))

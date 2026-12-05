@@ -33,7 +33,9 @@ class UiActivity : AppCompatActivity() {
     private var route = "panel"
     private var argument = ""
     private var sectionHistory = ArrayDeque<Pair<String,String>>()
-    private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
+    private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == RESULT_OK) refresh()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -90,6 +92,7 @@ class UiActivity : AppCompatActivity() {
                 else if (sectionHistory.isNotEmpty()) {
                     val prev = sectionHistory.removeLast()
                     route = prev.first; argument = prev.second; refresh()
+                    scroll.scrollTo(0, 0)
                 } else finish()
             }
         })
@@ -109,6 +112,7 @@ class UiActivity : AppCompatActivity() {
         this.route = route
         argument = arg
         refresh()
+        scroll.scrollTo(0, 0)
     }
 
     fun refresh() {
@@ -126,10 +130,13 @@ class UiActivity : AppCompatActivity() {
             "chat" -> chat.show(page)
             else -> games.show(page, route)
         }
-        scroll.scrollTo(0, 0)
     }
     fun pick(kind: String) {
         picker.launch(Intent(this,PickerActivity::class.java).putExtra("kind",kind))
+    }
+    fun refreshLyricControl() {
+        if (route == "music" || (route == "settings" && argument == "interact") ||
+            (route == "editor" && argument == "lyric")) refresh()
     }
     fun toast(message:String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     private fun dp(v:Int) = (resources.displayMetrics.density * v + 0.5f).toInt()
@@ -139,7 +146,7 @@ class UiActivity : AppCompatActivity() {
         out.putString("route",route)
         out.putString("arg",argument)
     }
-    override fun onStart() { super.onStart(); PetRuntime.screenVisible(this,true) }
+    override fun onStart() { super.onStart(); PetRuntime.screenVisible(this,true); refreshLyricControl() }
     override fun onStop() { PetRuntime.screenVisible(this,false); super.onStop() }
     override fun onDestroy() { chat.close(); music.close(); super.onDestroy() }
 

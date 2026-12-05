@@ -137,6 +137,18 @@ object NativeGame {
                 modErrors[file.name] = reason
                 continue
             }
+            mod.optJSONObject("levels")?.let { overrides ->
+                val levels = catalog.optJSONObject("levels") ?: JSONObject().also { catalog.put("levels", it) }
+                for (flavor in listOf("chemistry", "normal")) {
+                    val patch = overrides.optJSONObject(flavor) ?: continue
+                    val entries = levels.optJSONObject(flavor) ?: JSONObject().also { levels.put(flavor, it) }
+                    for (id in patch.keys()) {
+                        val fields = patch.optJSONObject(id) ?: continue
+                        val entry = entries.optJSONObject(id) ?: JSONObject().also { entries.put(id, it) }
+                        for (key in fields.keys()) entry.put(key, fields.get(key))
+                    }
+                }
+            }
             for ((key, remove) in mapOf("items" to "removeItems", "jobs" to "removeJobs")) {
                 val records = catalog.getJSONArray(key).rows().associateByTo(linkedMapOf()) { it.optString("id") }
                 val removed = mod.optJSONArray(remove)

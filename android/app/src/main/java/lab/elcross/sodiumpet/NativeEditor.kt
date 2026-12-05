@@ -2,6 +2,7 @@ package lab.elcross.sodiumpet
 
 import android.app.AlertDialog
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.InputType
@@ -14,7 +15,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
-import android.widget.Toast
+import androidx.core.graphics.ColorUtils
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -44,8 +45,7 @@ class NativeEditor(private val activity: UiActivity) {
             AlertDialog.Builder(activity).setTitle("编辑分类")
                 .setSingleChoiceItems(sections.values.toTypedArray(), sections.keys.indexOf(section)) { dialog, index ->
                     dialog.dismiss()
-                    section = sections.keys.elementAt(index)
-                    activity.refresh()
+                    activity.navigate("editor", sections.keys.elementAt(index))
                 }.setNegativeButton("取消", null).show()
         }
         when (section) {
@@ -197,10 +197,8 @@ class NativeEditor(private val activity: UiActivity) {
     private fun categories(): Map<String, String> {
         val result = linkedMapOf<String, String>()
         val labels = NativeGame.catalog.optJSONObject("categories")
-        for (block in listOf("chemistry", "normal")) {
-            labels?.optJSONObject(block)?.let { map ->
-                for (key in map.keys()) result[key] = map.optString(key, key)
-            }
+        labels?.optJSONObject(if (NativeGame.normal) "normal" else "chemistry")?.let { map ->
+            for (key in map.keys()) result[key] = NativeGame.categoryLabel(key)
         }
         if (result.isEmpty()) result["meal"] = "食物"
         return result
@@ -284,28 +282,32 @@ class NativeEditor(private val activity: UiActivity) {
         }
         page.body.addView(row)
         for (preset in presets) {
-            val selected = current.equals(preset, ignoreCase = true)
             val color = parseCssColor(preset, 0x33333333)
+            val selected = parseCssColor(current) == color
+            val visibleColor = ColorUtils.compositeColors(color, page.colors.bg)
             val swatch = TextView(activity).apply {
                 text = if (selected) "✓" else ""
                 gravity = Gravity.CENTER
-                contentDescription = preset
-                setTextColor(if (color and 0x00FFFFFF > 0x00AAAAAA) 0xFF000000.toInt() else 0xFFFFFFFF.toInt())
+                importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                setTextColor(if (Color.luminance(visibleColor) > 0.18f) Color.BLACK else Color.WHITE)
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(color)
                     setStroke(page.dp(if (selected) 2 else 1), page.colors.outline)
                 }
-                isClickable = true
+            }
+            val cell = FrameLayout(activity).apply {
+                contentDescription = if (Color.alpha(color) == 0) "透明" else preset
+                isSelected = selected
+                isFocusable = true
                 setOnClickListener {
                     update(key, preset)
                     after()
                     activity.refresh()
                 }
             }
-            row.addView(swatch, LinearLayout.LayoutParams(page.dp(40), page.dp(40)).apply {
-                marginEnd = page.dp(8)
-            })
+            cell.addView(swatch, FrameLayout.LayoutParams(page.dp(36), page.dp(36), Gravity.CENTER))
+            row.addView(cell, LinearLayout.LayoutParams(0, page.dp(48), 1f))
         }
     }
 
@@ -323,16 +325,19 @@ class NativeEditor(private val activity: UiActivity) {
                         addView(input)
                     })
                     .setNegativeButton("取消", null)
-                    .setPositiveButton("保存") { _, _ ->
-                        val raw = input.text.toString().trim()
-                        if (parseCssColor(raw, Int.MIN_VALUE) == Int.MIN_VALUE) {
-                            Toast.makeText(activity, "颜色格式不对", Toast.LENGTH_SHORT).show()
-                        } else {
-                            update(key, formatCssColor(parseCssColor(raw, 0xFF000000.toInt())))
-                            after()
-                            activity.refresh()
+                    .setPositiveButton("保存", null).show().let { dialog ->
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                            val color = parseCssColor(input.text.toString())
+                            if (color == null) {
+                                input.error = "请输入十六进制颜色、rgb 或 rgba"
+                            } else {
+                                update(key, formatCssColor(color))
+                                dialog.dismiss()
+                                after()
+                                activity.refresh()
+                            }
                         }
-                    }.show()
+                    }
             }.show()
     }
 
@@ -349,7 +354,18 @@ class NativeEditor(private val activity: UiActivity) {
             setTextColor(page.colors.onSurface)
             setTypeface(Typeface.MONOSPACE)
             textSize = 13f
-            minLines = 10
+            minLines = 6
+            maxLines = 10
+            isVerticalScrollBarEnabled = true
+            setOnTouchListener { view, event ->
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN ->
+                        view.parent.requestDisallowInterceptTouchEvent(view.canScrollVertically(1) || view.canScrollVertically(-1))
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL ->
+                        view.parent.requestDisallowInterceptTouchEvent(false)
+                }
+                false
+            }
             setText(if (target.isFile) target.readText() else "{}")
         }
         page.body.addView(input)
@@ -358,13 +374,21 @@ class NativeEditor(private val activity: UiActivity) {
                 val catalog = JSONObject(input.text.toString())
                 for (key in listOf("items", "jobs")) {
                     if (catalog.has(key)) {
-                        require(catalog.getJSONArray(key).rows().all { it.optString("id").isNotBlank() })
+                        val entries = catalog.getJSONArray(key)
+                        for (index in 0 until entries.length()) {
+                            require(entries.getJSONObject(index).optString("id").isNotBlank())
+                        }
                     }
                 }
                 saveFile(target, catalog)
                 NativeGame.reloadCatalog()
-            }.onSuccess { activity.toast("已保存") }.onFailure { activity.toast("请检查 JSON 格式和条目 ID") }
-            activity.refresh()
+            }.onSuccess {
+                input.error = null
+                activity.toast("已保存")
+            }.onFailure {
+                input.requestFocus()
+                input.error = "请检查 JSON 格式和条目 ID"
+            }
         }
         page.button("恢复内置数据") {
             AlertDialog.Builder(activity).setMessage("删除 catalog.json 并恢复内置物品与活动？MOD 不受影响。")

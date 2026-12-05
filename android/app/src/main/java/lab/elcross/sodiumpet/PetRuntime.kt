@@ -18,4 +18,6 @@ object PetRuntime {
     fun configChanged() {
         service?.applyConfig()
     }
+
+    fun lyricClosed() = foregroundScreens.filterIsInstance<UiActivity>().forEach { it.refreshLyricControl() }
 }

@@ -23,8 +23,10 @@ class NativeMods(private val activity: UiActivity) {
     fun show(page: NativePage, @Suppress("UNUSED_PARAMETER") argument: String = "") {
         this.page = page
         val mods = files()
-        val active = mods.count { enabled(it) }
-        page.section("MOD · $active 启用 / ${mods.size - active} 停用")
+        val disabled = mods.count { !enabled(it) }
+        val failed = mods.count { it.name in NativeGame.modErrors }
+        val active = mods.size - disabled - failed
+        page.section("MOD · $active 启用 / $disabled 停用" + if (failed > 0) " / $failed 失败" else "")
         page.text("MOD 是 JSON 文件，放在应用私有目录 mods/ 下。支持新增或覆盖 items / jobs，删除条目用 removeItems / removeJobs，改等级说明用 levels。改完点条目里的「启用」或「重新加载」即可生效。")
 
         if (NativeGame.modErrors.isNotEmpty()) {
@@ -37,7 +39,11 @@ class NativeMods(private val activity: UiActivity) {
         if (mods.isEmpty()) page.text("还没有 MOD。可以导入现成文件，或生成一个示例。")
         for (file in mods) {
             val summary = summary(file)
-            val state = if (enabled(file)) "已启用" else "已停用"
+            val state = when {
+                file.name in NativeGame.modErrors -> "加载失败"
+                enabled(file) -> "已启用"
+                else -> "已停用"
+            }
             page.button(displayName(file) + "　·　" + state + (summary?.let { "　$it" } ?: "")) {
                 val actions = mutableListOf("详情")
                 actions.add(if (enabled(file)) "停用" else "启用")
@@ -92,14 +98,19 @@ class NativeMods(private val activity: UiActivity) {
         val target = if (enabled(file)) {
             File(file.parentFile, file.name + ".disabled")
         } else {
-            File(file.parentFile, file.name.removeSuffix(".disabled"))
+            File(file.parentFile, file.name.dropLast(".disabled".length))
+        }
+        if (target.exists()) {
+            activity.toast("已有同名 MOD，无法切换状态")
+            return
         }
         if (!file.renameTo(target)) {
             activity.toast("重命名失败，请检查文件是否被占用")
             return
         }
         NativeGame.reloadCatalog()
-        activity.toast(if (enabled(target)) "已启用" else "已停用")
+        activity.toast(NativeGame.modErrors[target.name]?.let { "加载失败：$it" }
+            ?: if (enabled(target)) "已启用" else "已停用")
         activity.refresh()
     }
 

@@ -16,10 +16,14 @@ import android.provider.Settings
 import android.view.Display
 import android.view.Gravity
 import android.view.WindowManager
+import android.view.WindowInsets
+import android.util.Size
 import android.widget.TextView
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.view.View
+import android.view.MotionEvent
+import android.widget.FrameLayout
 import android.widget.Toast
 import org.json.JSONObject
 import java.io.File
@@ -36,7 +40,10 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
     private lateinit var wm: WindowManager
     private var overlayDisplayId = Display.DEFAULT_DISPLAY
     private var overlay: PetOverlayView? = null
+    private var host: FrameLayout? = null
     private var petParams: WindowManager.LayoutParams? = null
+    val petX get() = petParams?.x ?: 0
+    val petY get() = petParams?.y ?: 0
     private var bubbleView: TextView? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
     private lateinit var prefs: android.content.SharedPreferences
@@ -58,12 +65,10 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
     }
     private var activeSkin = ""
     private var menuView: MenuOverlayView? = null
-    private var menuParams: WindowManager.LayoutParams? = null
     private var lyricView: LyricOverlayView? = null
     private var lyricParams: WindowManager.LayoutParams? = null
     private var musicListener: (() -> Unit)? = null
-    private val bubbleWidthDp = 280
-    private val bubbleHeightDp = 150
+    private val bubbleMaxWidthDp = 190
 
     override fun onCreate() {
         super.onCreate()
@@ -122,9 +127,9 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
     // ---------------------------------------------------------------- 悬浮窗
 
     private fun addOverlay() {
-        val dm = overlayContext.resources.displayMetrics
-        val width = scaledPixels(designWidthDp, scale)
-        val height = scaledPixels(designHeightDp, scale)
+        val area = overlayArea()
+        val width = scaledPixels(designWidthDp, scale, area)
+        val height = scaledPixels(designHeightDp, scale, area)
         val view = PetOverlayView(overlayContext, this)
         val lp = WindowManager.LayoutParams(
             width,
@@ -135,27 +140,38 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            val maxX = (dm.widthPixels - width).coerceAtLeast(0)
-            val maxY = (dm.heightPixels - height).coerceAtLeast(-dp(110))
+            title = "SodiumPet character"
+            gravity = Gravity.TOP or Gravity.LEFT
+            val maxX = (area.width - width).coerceAtLeast(0)
+            val maxY = (area.height - height).coerceAtLeast(-dp(110))
             x = prefs.getInt("x", maxX - dp(8)).coerceIn(0, maxX)
             y = prefs.getInt("y", maxY).coerceIn(-dp(110), maxY)
         }
-        view.layoutParams = lp
+        val root = FrameLayout(overlayContext).apply {
+            addView(view, FrameLayout.LayoutParams(width, height, Gravity.TOP or Gravity.LEFT))
+            setOnTouchListener { _, event ->
+                if (menuView == null) false else {
+                    if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_OUTSIDE) closeMenu()
+                    true
+                }
+            }
+        }
         try {
-            wm.addView(view, lp)
+            wm.addView(root, lp)
         } catch (err: Exception) {
             Toast.makeText(this, "悬浮窗创建失败：${err.message}", Toast.LENGTH_LONG).show()
             stopSelfSafely()
             return
         }
         overlay = view
+        host = root
         petParams = lp
         activeSkin = NativeGame.config.optString("currentSkin", "xiaona")
         view.avatar.load(activeSkin)
         addBubbleWindow()
+        // The lyric subwindow needs the character's token, assigned during the first traversal.
+        root.post { if (host === root) applyConfig() }
         refreshVisibility()
-        syncBubblePosition()
     }
 
     private fun addBubbleWindow() {
@@ -163,13 +179,14 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
         val view = TextView(overlayContext).apply {
             textSize = 14f
             maxLines = 5
+            ellipsize = android.text.TextUtils.TruncateAt.END
             gravity = Gravity.CENTER
-            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setPadding(dp(10), dp(5), dp(10), dp(5))
             visibility = View.INVISIBLE
         }
         val lp = WindowManager.LayoutParams(
-            dp(bubbleWidthDp),
-            dp(bubbleHeightDp),
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
             overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
@@ -177,7 +194,7 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
+            gravity = Gravity.TOP or Gravity.LEFT
             alpha = 0.8f
         }
         try {
@@ -190,20 +207,38 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
 
     }
 
-    private fun syncBubblePosition() {
+    private fun syncBubblePosition(measureText: Boolean = false) {
         val pet = petParams ?: return
         val bubble = bubbleParams ?: return
-        bubble.x = pet.x + (pet.width - bubble.width) / 2
-        bubble.y = pet.y - bubble.height + dp(6)
-        bubbleView?.let { runCatching { wm.updateViewLayout(it, bubble) } }
+        val view = bubbleView ?: return
+        if (view.visibility != View.VISIBLE) return
+        val area = overlayArea()
+        val margin = dp(4)
+        if (measureText) {
+            val maxWidth = minOf(dp(bubbleMaxWidthDp), area.width - 2 * margin).coerceAtLeast(1)
+            view.measure(
+                View.MeasureSpec.makeMeasureSpec(maxWidth, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            )
+            bubble.width = view.measuredWidth
+            bubble.height = view.measuredHeight
+        }
+        bubble.x = (pet.x + (pet.width - bubble.width) / 2)
+            .coerceIn(margin, (area.width - bubble.width - margin).coerceAtLeast(margin))
+        val above = pet.y - bubble.height + dp(6)
+        val y = if (above >= margin) above else pet.y + pet.height + margin
+        bubble.y = y.coerceIn(margin, (area.height - bubble.height - margin).coerceAtLeast(margin))
+        runCatching { wm.updateViewLayout(view, bubble) }
     }
 
-    fun updateOverlayLayout(lp: WindowManager.LayoutParams, snap: Boolean) {
-        val dm = overlayContext.resources.displayMetrics
-        val maxX = dm.widthPixels - lp.width
-        val maxY = dm.heightPixels - lp.height
-        lp.x = lp.x.coerceIn(0, maxX.coerceAtLeast(0))
-        lp.y = lp.y.coerceIn(-dp(110), maxY.coerceAtLeast(-dp(110)))
+    fun movePet(x: Int, y: Int, snap: Boolean) {
+        val lp = petParams ?: return
+        if (menuView != null) closeMenu()
+        val area = overlayArea()
+        val maxX = area.width - lp.width
+        val maxY = area.height - lp.height
+        lp.x = x.coerceIn(0, maxX.coerceAtLeast(0))
+        lp.y = y.coerceIn(-dp(110), maxY.coerceAtLeast(-dp(110)))
         if (snap) {
             val edge = dp(24)
             if (edgeSnap && abs(lp.x) < edge) lp.x = 0
@@ -211,14 +246,24 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
             if (edgeSnap && abs(lp.y - maxY) < edge) lp.y = maxY
             prefs.edit().putInt("x", lp.x).putInt("y", lp.y).apply()
         }
-        overlay?.let { runCatching { wm.updateViewLayout(it, lp) } }
+        host?.let { wm.updateViewLayout(it, lp) }
         syncBubblePosition()
     }
 
-    private fun scaledPixels(designDp: Int, zoom: Float): Int {
+    private fun overlayArea(): Size {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val metrics = wm.currentWindowMetrics
+            val insets = metrics.windowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            return Size((metrics.bounds.width() - insets.left - insets.right).coerceAtLeast(1),
+                (metrics.bounds.height() - insets.top - insets.bottom).coerceAtLeast(1))
+        }
         val dm = overlayContext.resources.displayMetrics
-        val unit = minOf(dm.density, dm.widthPixels / (designWidthDp * MAX_SCALE),
-            dm.heightPixels / (designHeightDp * MAX_SCALE))
+        return Size(dm.widthPixels, dm.heightPixels)
+    }
+
+    private fun scaledPixels(designDp: Int, zoom: Float, area: Size): Int {
+        val unit = minOf(overlayContext.resources.displayMetrics.density, area.width / (designWidthDp * MAX_SCALE),
+            area.height / (designHeightDp * MAX_SCALE))
         return (designDp * unit * zoom).toInt().coerceAtLeast(1)
     }
 
@@ -249,19 +294,28 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
             return
         }
         scale = target
-        val lp = petParams
-        val view = overlay
-        if (lp != null && view != null) {
-            lp.width = scaledPixels(designWidthDp, target)
-            lp.height = scaledPixels(designHeightDp, target)
-            val dm = overlayContext.resources.displayMetrics
-            lp.x = lp.x.coerceIn(0, (dm.widthPixels - lp.width).coerceAtLeast(0))
-            lp.y = lp.y.coerceIn(0, (dm.heightPixels - lp.height).coerceAtLeast(0))
-            runCatching { wm.updateViewLayout(view, lp) }
-            syncBubblePosition()
-        }
+        resizePet()
         if (persist) prefs.edit().putFloat("scale", target).apply()
         if (commitToEngine) commitScale()
+    }
+
+    private fun resizePet() {
+        val lp = petParams ?: return
+        val view = overlay ?: return
+        val area = overlayArea()
+        val width = scaledPixels(designWidthDp, scale, area)
+        val height = scaledPixels(designHeightDp, scale, area)
+        val x = lp.x.coerceIn(0, (area.width - width).coerceAtLeast(0))
+        val y = lp.y.coerceIn(-dp(110), (area.height - height).coerceAtLeast(-dp(110)))
+        if (lp.width == width && lp.height == height && lp.x == x && lp.y == y) return
+        closeMenu()
+        lp.width = width
+        lp.height = height
+        lp.x = x
+        lp.y = y
+        view.layoutParams = FrameLayout.LayoutParams(width, height, Gravity.TOP or Gravity.LEFT)
+        host?.let { wm.updateViewLayout(it, lp) }
+        syncBubblePosition()
     }
 
     fun applyConfig() {
@@ -290,36 +344,38 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
     }
 
     private fun ensureLyric() {
-        if (lyricView != null) {
-            applyLyricStyle()
-            refreshLyric()
-            return
-        }
+        if (lyricView != null) return
+        val characterToken = host?.windowToken ?: return
         val dm = overlayContext.resources.displayMetrics
         val view = LyricOverlayView(
             overlayContext,
-            onClose = { NativeGame.configure(JSONObject().put("lyricEnabled", false)) },
+            onClose = {
+                NativeGame.configure(JSONObject().put("lyricEnabled", false))
+                PetRuntime.lyricClosed()
+            },
             onTap = { PetMusic.toggle() },
             onDrag = { dx, dy, finished -> dragLyric(dx, dy, finished) }
         )
         val lp = WindowManager.LayoutParams(
             (dm.widthPixels - dp(24)).coerceAtLeast(dp(160)),
             dp(58),
-            overlayType(),
+            WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
+            token = characterToken
+            title = "SodiumPet lyrics"
+            gravity = Gravity.TOP or Gravity.LEFT
             x = prefs.getInt("lyricX", dp(12)).coerceIn(0, (dm.widthPixels - width).coerceAtLeast(0))
             y = prefs.getInt("lyricY", dm.heightPixels / 3).coerceIn(0, (dm.heightPixels - height).coerceAtLeast(0))
         }
-        if (runCatching { wm.addView(view, lp) }.isFailure) return
+        if (runCatching { wm.addView(view, lp) }.onFailure {
+                android.util.Log.w("SodiumPet", "Could not attach lyrics to the character window", it)
+            }.isFailure) return
         lyricView = view
         lyricParams = lp
-        applyLyricStyle()
-        refreshLyric()
     }
 
     private fun applyLyricStyle() {
@@ -331,6 +387,23 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
             parseCssColor(cfg.optString("lyricOutline"), android.graphics.Color.BLACK),
             cfg.optDouble("lyricSize", 20.0).toFloat()
         )
+        resizeLyric()
+    }
+
+    private fun resizeLyric() {
+        val view = lyricView ?: return
+        val lp = lyricParams ?: return
+        val dm = overlayContext.resources.displayMetrics
+        val width = (dm.widthPixels - dp(24)).coerceAtLeast(1)
+        val height = view.preferredHeight.coerceAtMost(dm.heightPixels)
+        val x = lp.x.coerceIn(0, dm.widthPixels - width)
+        val y = lp.y.coerceIn(0, dm.heightPixels - height)
+        if (lp.width == width && lp.height == height && lp.x == x && lp.y == y) return
+        lp.width = width
+        lp.height = height
+        lp.x = x
+        lp.y = y
+        wm.updateViewLayout(view, lp)
     }
 
     private fun refreshLyric() {
@@ -364,11 +437,16 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
         view.background = GradientDrawable().apply { setColor(colors.surface); cornerRadius = dp(16).toFloat() }
         view.text = message
         view.visibility = View.VISIBLE
+        syncBubblePosition(measureText = true)
         handler.removeCallbacks(hideBubble)
         handler.postDelayed(hideBubble, 4500)
     }
 
     fun petTapped() {
+        if (menuView != null) {
+            closeMenu()
+            return
+        }
         say(NativeGame.action("pet"))
         overlay?.avatar?.motion("nod")
         overlay?.avatar?.expression("happy")
@@ -382,16 +460,17 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
 
     fun refreshVisibility() {
         val visible = userVisible && !PetRuntime.hasScreenOn(overlayDisplayId)
+        val touchable = visible && !NativeGame.config.optBoolean("clickThrough")
+        if (!touchable) closeMenu()
         // Keep the engine attached and measured for timers and photo capture.
         petParams?.let { lp ->
-            val flags = if (visible && !NativeGame.config.optBoolean("clickThrough")) lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            val flags = if (touchable) lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
                 else lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
             lp.flags = flags
             lp.alpha = if (visible) 1f else 0f
-            overlay?.let { runCatching { wm.updateViewLayout(it, lp) } }
+            if (menuView == null) host?.let { wm.updateViewLayout(it, lp) }
         }
         if (!visible) hideBubble.run()
-        if (!visible) closeMenu()
     }
 
     // ---------------------------------------------------------------- 菜单 / 动作
@@ -402,33 +481,69 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
             closeMenu()
             return
         }
-        if (overlay == null) return
-        android.util.Log.i("PetMenu", "show")
-        val view = MenuOverlayView(overlayContext, this, PetUiTheme.resolve(overlayContext)) { closeMenu() }
-        val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            overlayType(),
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
+        val root = host ?: return
+        val pet = petParams ?: return
+        val avatar = overlay ?: return
+        val area = overlayArea()
+        val gap = dp(6)
+        val rightSpace = area.width - pet.x - pet.width
+        val sideSpace = maxOf(pet.x, rightSpace) - 2 * gap
+        val aboveSpace = pet.y
+        val belowSpace = area.height - pet.y - pet.height
+        // Use space above or below a large pet when at least three rows fit.
+        // Otherwise let the card overlap the pet slightly on the roomier side.
+        val verticalRoom = maxOf(aboveSpace, belowSpace) - 2 * gap
+        val stacked = sideSpace < dp(120) && verticalRoom >= dp(144)
+        val screenWidth = (area.width - 2 * gap).coerceAtLeast(1)
+        val width = minOf(dp(152), if (sideSpace >= dp(120)) sideSpace else screenWidth)
+        val height = minOf(dp(300), if (stacked) verticalRoom else area.height - 2 * gap).coerceAtLeast(1)
+        val menu = MenuOverlayView(overlayContext, this, PetUiTheme.resolve(overlayContext), ::closeMenu)
+        menu.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.AT_MOST))
+        val h = menu.measuredHeight
+        val preferredX = if (!stacked) {
+            if (rightSpace >= pet.x) pet.x + pet.width + gap else pet.x - gap - width
+        } else pet.x + (pet.width - width) / 2
+        val x = preferredX.coerceIn(gap, (area.width - gap - width).coerceAtLeast(gap))
+        val y = if (!stacked) (pet.y + (pet.height - h) / 2).coerceIn(gap, (area.height - h - gap).coerceAtLeast(gap))
+            else if (aboveSpace > belowSpace) pet.y - gap - h else pet.y + pet.height + gap
+
+        // Enlarge the existing window to the union of the two rectangles. Keep the model's
+        // surface attached at its original size and screen position throughout the gesture.
+        val left = minOf(pet.x, x)
+        val top = minOf(pet.y, y)
+        val expanded = WindowManager.LayoutParams().apply {
+            copyFrom(pet)
+            this.x = left
+            this.y = top
+            this.width = maxOf(pet.x + pet.width, x + width) - left
+            this.height = maxOf(pet.y + pet.height, y + h) - top
+            flags = (flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()) or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
         }
-        view.layoutParams = lp
-        val ok = runCatching { wm.addView(view, lp) }.isSuccess
-        if (!ok) return
-        menuView = view
-        menuParams = lp
-        view.focusMenu()
+        avatar.layoutParams = FrameLayout.LayoutParams(pet.width, pet.height, Gravity.TOP or Gravity.LEFT).apply {
+            leftMargin = pet.x - left
+            topMargin = pet.y - top
+        }
+        menuView = menu
+        root.addView(menu, FrameLayout.LayoutParams(width, h, Gravity.TOP or Gravity.LEFT).apply {
+            leftMargin = x - left
+            topMargin = y - top
+        })
+        hideBubble.run()
+        wm.updateViewLayout(root, expanded)
+        menu.focusMenu()
     }
 
     fun closeMenu() {
         val view = menuView ?: return
         android.util.Log.i("PetMenu", "close")
         menuView = null
-        menuParams = null
-        runCatching { wm.removeView(view) }
+        val root = host ?: return
+        val pet = petParams ?: return
+        root.removeView(view)
+        overlay?.layoutParams = FrameLayout.LayoutParams(pet.width, pet.height, Gravity.TOP or Gravity.LEFT)
+        wm.updateViewLayout(root, pet)
     }
 
     /** 从菜单打开面板/资料库等全屏界面 */
@@ -462,8 +577,9 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
         removeLyric()
         overlay?.let { view ->
             view.avatar.release()
-            runCatching { wm.removeView(view) }
         }
+        host?.let { runCatching { wm.removeView(it) } }
+        host = null
         overlay = null
         petParams = null
         bubbleView?.let {
@@ -526,11 +642,19 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
+        closeMenu()
+        resizePet()
         applyConfig()
     }
 
     override fun onDisplayAdded(displayId: Int) {}
-    override fun onDisplayChanged(displayId: Int) {}
+    override fun onDisplayChanged(displayId: Int) {
+        if (displayId == overlayDisplayId) {
+            resizePet()
+            resizeLyric()
+            syncBubblePosition(measureText = true)
+        }
+    }
     override fun onDisplayRemoved(displayId: Int) {
         if (displayId != overlayDisplayId || overlay == null) return
         // 多标签模拟器可能将悬浮窗分配到应用屏幕，关闭启动页时系统会移除整块屏幕。

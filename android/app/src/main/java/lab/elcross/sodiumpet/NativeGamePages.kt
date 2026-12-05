@@ -231,6 +231,12 @@ class NativeGamePages(private val activity: UiActivity) {
             val card = group()
             label(card, game.state.optString("name") + "　Lv.$lv",20f,true)
             label(card, element.optString("symbol") + "　" + element.optString("configSuper"))
+            val metadata = game.catalog.optJSONObject("levels")
+                ?.optJSONObject(if (game.normal) "normal" else "chemistry")?.optJSONObject(lv.toString())
+            metadata?.let {
+                val description = listOf(it.optString("icon"), it.optString("desc")).filter(String::isNotBlank).joinToString(" ")
+                if (description.isNotBlank()) label(card, description)
+            }
             label(card, "完成活动 ${game.state.optLong("jobsDone")} 次　　在线 ${game.state.optLong("playtimeMs")/60000} 分钟")
             progress()
             page.section("活动记录")
@@ -271,8 +277,10 @@ class NativeGamePages(private val activity: UiActivity) {
                     isFocusable = true
                     contentDescription = text.toString() + " " + element.optString("name")
                     setOnClickListener {
+                        val metadata = game.catalog.optJSONObject("levels")?.optJSONObject("chemistry")?.optJSONObject(n)
                         AlertDialog.Builder(activity).setTitle(element.getString("symbol") + " · " + element.getString("name"))
-                            .setMessage(element.getString("configSuper") + "\n\n" + element.optString("flavor"))
+                            .setMessage(element.getString("configSuper") + "\n\n" +
+                                (metadata?.optString("desc", element.optString("flavor")) ?: element.optString("flavor")))
                             .setPositiveButton("关闭",null).show()
                     }
                 }
