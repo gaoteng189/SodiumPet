@@ -43,3 +43,6 @@ android/app/src/main/assets/stickers/
 
 # 发布用临时 worktree
 .worktree/
+
+# 123 云盘直链记录（会过期，不入库）
+.123-links.jsonl

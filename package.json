@@ -18,6 +18,7 @@
     "android:apk": "node scripts/build-android-apk.mjs assembleDebug",
     "android:apk:release": "node scripts/build-android-apk.mjs assembleRelease",
     "update:publish": "node scripts/publish-update.mjs",
+    "update:link": "node scripts/publish-update.mjs --123 --no-mirror",
     "pack": "electron-builder --win dir --x64 && node scripts/set-exe-meta.mjs",
     "dist:win": "npm run pack && node scripts/make-zip.mjs",
     "dist:linux": "electron-builder --linux AppImage deb --x64",

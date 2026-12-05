@@ -32,6 +32,9 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      # secrets 上下文不能出现在 steps.if 里，所以先提到 job 级 env，后面用 env.UPDATE_TOKEN 判断
+      UPDATE_TOKEN: ${{ secrets.UPDATE_TOKEN }}
 
     steps:
       - uses: actions/checkout@v4
@@ -124,11 +127,15 @@ jobs:
           fail_on_unmatched_files: true
           generate_release_notes: false
 
-      # 更新服务器挂了不该拖垮发版，所以不阻断；123 直链拿到后可本地重发一次带 --url
+      # 更新服务器挂了不该拖垮发版，所以不阻断。
+      # 配了 PAN123 凭据时脚本会上传/取直链，让客户端走 123 CDN，镜像只做兜底。
       - name: Publish to update server
-        if: startsWith(github.ref, 'refs/tags/') && steps.signing.outputs.signed == 'true' && secrets.UPDATE_TOKEN != ''
+        if: startsWith(github.ref, 'refs/tags/') && steps.signing.outputs.signed == 'true' && env.UPDATE_TOKEN != ''
         continue-on-error: true
         env:
-          SP_UPDATE_TOKEN: ${{ secrets.UPDATE_TOKEN }}
+          SP_UPDATE_TOKEN: ${{ env.UPDATE_TOKEN }}
           SP_UPDATE_SERVER: ${{ vars.UPDATE_SERVER || 'http://154.40.44.223:38733' }}
-        run: node scripts/publish-update.mjs --apk "${{ steps.apk.outputs.path }}" --notes "见 Release 说明"
+          PAN123_CLIENT_ID: ${{ secrets.PAN123_CLIENT_ID }}
+          PAN123_CLIENT_SECRET: ${{ secrets.PAN123_CLIENT_SECRET }}
+          PAN123_PARENT_ID: ${{ vars.PAN123_PARENT_ID }}
+        run: node scripts/publish-update.mjs --apk "${{ steps.apk.outputs.path }}" --123 --verify-full

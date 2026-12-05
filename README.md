@@ -117,10 +117,14 @@ Android 包（桌面版不构建），配置了签名 secrets 会自动把 APK �
      `ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`
    - 签名包必须用同一个 `CN=SodiumPet` 证书，否则老版本无法覆盖安装
 5. 手动发布（CI 没签名，或要补传时）：`node scripts/publish-release.mjs v<版本>`
-6. **推送到更新服务器**：`SP_UPDATE_TOKEN=<口令> npm run update:publish -- --apk release/SodiumPet-<版本>-android.apk --url '<123 直链>'`
-   （CI 配了 `UPDATE_TOKEN` secret 时会自动推一次服务器镜像；之后补 123 直链只需本地重跑这条命令）
+6. **推送到更新服务器**：`SP_UPDATE_TOKEN=<口令> npm run update:publish -- --123 --verify-full`
+   （配了 `PAN123_CLIENT_ID` / `PAN123_CLIENT_SECRET` 时会自动上传到 123 云盘并取直链；
+   目录 id 用 `PAN123_PARENT_ID` 指定；不传直链就只发服务器镜像）
+   - CI 在打 tag 且配了 `UPDATE_TOKEN` 时会自动跑这一步，123 凭据放在
+     `PAN123_CLIENT_ID` / `PAN123_CLIENT_SECRET` secret 与 `PAN123_PARENT_ID` variable 里
+   - 直链过期后重跑这条命令即可刷新清单，不用重传包
 7. **同步 123 云盘**：在本机浏览器打开 <https://yun.123pan.cn/?homeFilePath=44846618>，
-   把同一份 APK 上传到该目录，保证与 Release 版本一致
+   把同一份 APK 上传到该目录，保证与 Release 版本一致（第 6 步已用 `--123` 上传过可跳过）
 
 ## 上游同步
 

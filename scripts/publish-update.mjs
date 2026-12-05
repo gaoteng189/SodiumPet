@@ -1,18 +1,23 @@
 /**
- * 把新 APK 发到更新服务器：上传镜像 + 写版本清单。
+ * 发版工具：把 APK 传到更新服务器（镜像）并写版本清单。
+ * 直链可以显式给，也可以交给 123 云盘自动取。
  *
- *   SP_UPDATE_SERVER=http://154.40.44.223:38733 SP_UPDATE_TOKEN=... \
- *   node scripts/publish-update.mjs --apk dist/SodiumPet-0.4.2-android.apk --url '<123 直链>'
+ *   SP_UPDATE_TOKEN=... node scripts/publish-update.mjs --123 --verify-full
+ *   SP_UPDATE_TOKEN=... node scripts/publish-update.mjs --url 'https://.../SodiumPet-0.4.2-android.apk'
  *
- * 不给 --url 时客户端会用服务器镜像；给了就以 123 直链为主、镜像兜底。
+ * `--123` 需要 123 云盘开放平台的应用凭据（PAN123_CLIENT_ID / PAN123_CLIENT_SECRET）
+ * 和目标目录（PAN123_PARENT_ID，0 表示根目录）。目录里没有同名文件就先上传，有就直接取直链。
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
+import { fetchDownloadUrl, fetchToken, findFile, probe, uploadFile } from './pan123.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const LINK_LOG = join(root, '.123-links.jsonl')
 
 function arg(name, fallback = '') {
   const index = process.argv.indexOf(`--${name}`)
@@ -50,60 +55,159 @@ function send(url, { method = 'GET', headers = {}, body = null, redirects = 3 } 
   })
 }
 
-const server = (process.env.SP_UPDATE_SERVER || 'http://154.40.44.223:38733').replace(/\/+$/, '')
-const token = process.env.SP_UPDATE_TOKEN || ''
-if (!token) {
-  console.error('缺少 SP_UPDATE_TOKEN（更新服务器密码）')
-  process.exit(1)
+function digest(file) {
+  return createHash('sha256').update(readFileSync(file)).digest('hex')
 }
 
-const apk = resolve(arg('apk', join(root, 'android', 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk')))
-if (!existsSync(apk)) {
-  console.error(`找不到 APK：${apk}`)
-  process.exit(1)
+/** 把发版说明压成气泡能干看的一段：去掉标题、代码块和「安装 / 已知限制」这类运维段落。 */
+function summarizeNotes(markdown, limit = 600) {
+  const lines = []
+  let skippedTitle = false
+  for (const raw of markdown.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line || line.startsWith('```') || line.startsWith('>')) continue
+    if (/^#\s/.test(line)) {
+      if (!skippedTitle) { skippedTitle = true; continue }
+      continue
+    }
+    if (/^#{2,}\s*(安装|已知限制|Installation|Known limitations)/i.test(line)) break
+    if (/^#{2,}/.test(line)) {
+      lines.push(`【${line.replace(/^#+\s*/, '')}】`)
+      continue
+    }
+    lines.push(line.replace(/\*\*/g, '').replace(/`/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1'))
+  }
+  const text = lines.join('\n').replace(/\n{2,}/g, '\n').trim()
+  return text.length > limit ? `${text.slice(0, limit)}…` : text
 }
 
-const gradle = versionFromGradle()
-const versionName = arg('version', gradle.versionName)
-const versionCode = Number(arg('code', String(gradle.versionCode)))
-const notesFile = arg('notes-file')
-const notes = notesFile ? readFileSync(resolve(notesFile), 'utf8') : arg('notes', '')
-const fileName = `SodiumPet-${versionName}-android.apk`
-const auth = { 'X-Update-Token': token }
-const payload = readFileSync(apk)
+/** 从 123 云盘取直链：目录里已有同名同大小的文件就复用，否则先上传。 */
+async function resolveFrom123(apk, fileName, size) {
+  const clientId = arg('client-id', process.env.PAN123_CLIENT_ID || '')
+  const clientSecret = arg('client-secret', process.env.PAN123_CLIENT_SECRET || '')
+  if (!clientId || !clientSecret) throw new Error('缺少 PAN123_CLIENT_ID / PAN123_CLIENT_SECRET')
+  const folder = arg('folder', process.env.PAN123_PARENT_ID || '0')
 
-const upload = await send(`${server}/api/admin/upload?name=${encodeURIComponent(fileName)}`, {
-  method: 'POST',
-  headers: { ...auth, 'Content-Type': 'application/octet-stream', 'Content-Length': payload.length },
-  body: payload,
+  const token = await fetchToken(clientId, clientSecret)
+  const existing = await findFile(token, folder, fileName)
+  if (existing && Number(existing.Size ?? existing.size ?? 0) === size) {
+    const fileId = existing.FileId ?? existing.fileId
+    console.log(`123 云盘已有 ${fileName}（fileId ${fileId}），直接取直链`)
+    return fetchDownloadUrl(token, fileId)
+  }
+  console.log(existing ? `123 云盘上的 ${fileName} 大小不符，重新上传` : `123 云盘没有 ${fileName}，开始上传`)
+
+  const uploaded = await uploadFile(token, folder, apk, fileName)
+  console.log(`已上传到 123 云盘（fileId ${uploaded.fileId}${uploaded.reused ? '，秒传' : ''}）`)
+  return fetchDownloadUrl(token, uploaded.fileId)
+}
+
+async function verifyLink(url, apk, size, full) {
+  const info = await probe(url, size)
+  console.log(`直链可用（HTTP 200，${(info.size / 1048576).toFixed(2)} MB）`)
+  if (!full) return
+  const response = await fetch(url, { headers: { 'User-Agent': 'SodiumPet-release/1.0' } })
+  if (!response.ok) throw new Error(`下载直链失败：HTTP ${response.status}`)
+  const remote = createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex')
+  const local = digest(apk)
+  if (remote !== local) throw new Error(`直链内容与本地 APK 不一致（${remote.slice(0, 12)}… ≠ ${local.slice(0, 12)}…）`)
+  console.log('直链内容与本地 APK 的 sha256 一致')
+}
+
+async function main() {
+  const server = (process.env.SP_UPDATE_SERVER || 'http://154.40.44.223:38733').replace(/\/+$/, '')
+  const token = process.env.SP_UPDATE_TOKEN || ''
+  if (!token) throw new Error('缺少 SP_UPDATE_TOKEN（更新服务器密码）')
+
+  const apk = resolve(arg('apk', join(root, 'android', 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk')))
+  if (!existsSync(apk)) throw new Error(`找不到 APK：${apk}`)
+  const size = statSync(apk).size
+
+  const gradle = versionFromGradle()
+  const versionName = arg('version', gradle.versionName)
+  const versionCode = Number(arg('code', String(gradle.versionCode)))
+  const fileName = `SodiumPet-${versionName}-android.apk`
+
+  const notesFile = arg('notes-file', join(root, 'docs', `RELEASE-v${versionName}.md`))
+  const notes = arg('notes') || (existsSync(notesFile) ? summarizeNotes(readFileSync(notesFile, 'utf8')) : '')
+
+  let link = arg('url')
+  if (!link && flag('123')) {
+    try {
+      link = await resolveFrom123(apk, fileName, size)
+    } catch (error) {
+      // 直链只是加速手段，取不到就退回服务器镜像，不要因此挡住发版
+      console.warn(`123 云盘取直链失败，本次只用服务器镜像：${error.message}`)
+    }
+  }
+  if (link) {
+    await verifyLink(link, apk, size, flag('verify-full'))
+    if (flag('dry-run')) {
+      console.log(`[dry-run] 直链已校验，不发布：${link}`)
+      return
+    }
+    appendFileSync(LINK_LOG, `${JSON.stringify({ versionName, versionCode, file: fileName, url: link, at: new Date().toISOString() })}\n`)
+  } else if (flag('dry-run')) {
+    console.log(`[dry-run] 准备发布 v${versionName} (${versionCode})，没有直链，走服务器镜像`)
+    return
+  }
+
+  let sha256 = digest(apk)
+  let mirrorSize = size
+  let mirrorFile = ''
+  if (flag('no-mirror')) {
+    // 只刷新直链时不动服务器上已有的镜像；有就继续引用，没有就只留直链
+    const state = await send(`${server}/api/admin/state`, { headers: { 'X-Update-Token': token } })
+    if (state.status === 200) {
+      const files = (JSON.parse(state.body).files ?? []).map((entry) => entry.name)
+      if (files.includes(fileName)) {
+        mirrorFile = fileName
+        console.log(`按 --no-mirror 跳过上传，沿用服务器上已有的 ${fileName}`)
+      } else {
+        console.log(`按 --no-mirror 跳过上传，服务器上没有 ${fileName}，清单里只留直链`)
+      }
+    }
+  } else {
+    const upload = await send(`${server}/api/admin/upload?name=${encodeURIComponent(fileName)}`, {
+      method: 'POST',
+      headers: { 'X-Update-Token': token, 'Content-Type': 'application/octet-stream', 'Content-Length': size },
+      body: readFileSync(apk),
+    })
+    if (upload.status !== 200) throw new Error(`镜像上传失败 (${upload.status})：${upload.body}`)
+    const uploaded = JSON.parse(upload.body)
+    sha256 = uploaded.sha256
+    mirrorSize = uploaded.size
+    mirrorFile = fileName
+    console.log(`已上传镜像 ${fileName}（${(mirrorSize / 1048576).toFixed(2)} MB, sha256 ${sha256.slice(0, 12)}…）`)
+  }
+
+  const publish = await send(`${server}/api/admin/publish`, {
+    method: 'POST',
+    headers: { 'X-Update-Token': token, 'Content-Type': 'application/json' },
+    body: Buffer.from(JSON.stringify({
+      channel: 'android',
+      versionName,
+      versionCode,
+      file: mirrorFile,
+      url: link,
+      sha256,
+      size: mirrorSize,
+      notes,
+      mandatory: flag('mandatory'),
+      force: flag('force'),
+      minVersionCode: Number(arg('min', '0')),
+    })),
+  })
+  if (publish.status !== 200) throw new Error(`发布失败 (${publish.status})：${publish.body}`)
+
+  const latest = JSON.parse(publish.body).latest
+  console.log(`已发布清单：v${versionName} (${versionCode})`)
+  console.log(`  直链：${latest.url || '（无）'}`)
+  console.log(`  镜像：${latest.mirror || '（无）'}`)
+  console.log(`  sha256：${latest.sha256}`)
+}
+
+main().catch((error) => {
+  console.error(`✗ ${error.message}`)
+  process.exitCode = 1
 })
-if (upload.status !== 200) {
-  console.error(`上传失败 (${upload.status})：${upload.body}`)
-  process.exit(1)
-}
-const uploaded = JSON.parse(upload.body)
-console.log(`已上传 ${fileName}（${(uploaded.size / 1048576).toFixed(2)} MB, sha256 ${uploaded.sha256.slice(0, 12)}…）`)
-
-const publish = await send(`${server}/api/admin/publish`, {
-  method: 'POST',
-  headers: { ...auth, 'Content-Type': 'application/json' },
-  body: Buffer.from(JSON.stringify({
-    channel: 'android',
-    versionName,
-    versionCode,
-    file: fileName,
-    url: arg('url'),
-    sha256: uploaded.sha256,
-    size: uploaded.size,
-    notes,
-    mandatory: flag('mandatory'),
-    force: flag('force'),
-    minVersionCode: Number(arg('min', '0')),
-  })),
-})
-if (publish.status !== 200) {
-  console.error(`发布失败 (${publish.status})：${publish.body}`)
-  process.exit(1)
-}
-console.log(`已发布清单：v${versionName} (${versionCode})`)
-console.log(JSON.stringify(JSON.parse(publish.body).latest, null, 2))

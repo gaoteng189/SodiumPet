@@ -9,7 +9,11 @@
   启动页自动检查（每天最多一次），发现新版本时多出一个提示按钮
 - **更新服务器**：新增 `server/`，Python 标准库实现的清单 + 镜像服务，部署在 38733 端口，
   口令鉴权、失败限流、支持 `Range` 断点续传；下载源优先 123 云盘直链，失效自动回落镜像
-- **发版工具**：`scripts/publish-update.mjs` 一条命令上传 APK 并写清单
+- **发版工具**：`scripts/publish-update.mjs` 一条命令上传 APK 并写清单；加 `--123` 会自动
+  上传到 123 云盘并取直链（`scripts/pan123.mjs` 走开放平台接口），取到后先校验
+  （默认比大小，`--verify-full` 比 `sha256`）再落清单，直链过期重跑即可刷新
+- CI：打 tag 后自动推送到更新服务器（需要 `UPDATE_TOKEN` secret），
+  `secrets` 不能写在 `steps.if` 里，改用 job 级 `env` 判断
 - 英文界面补齐到更新相关文案，`PetTiming` 增加 `HOUR_MS`
 - 版本号 0.4.2（versionCode 8）
 

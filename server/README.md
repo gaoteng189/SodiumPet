@@ -70,20 +70,46 @@ SP_UPDATE_PASSWORD='<口令>' SP_PUBLIC_BASE='http://154.40.44.223:38733' bash i
 ## 发版
 
 ```bash
-# 123 直链拿到之后（推荐）
-SP_UPDATE_TOKEN='<口令>' npm run update:publish -- \
-  --apk android/app/build/outputs/apk/release/app-release.apk \
-  --url 'https://……/SodiumPet-0.4.2-android.apk' \
-  --notes-file docs/RELEASE-v0.4.2.md
+# 全自动：123 云盘有同名同大小的包就直接取直链，没有就先上传
+SP_UPDATE_TOKEN='<口令>' PAN123_CLIENT_ID=... PAN123_CLIENT_SECRET=... PAN123_PARENT_ID=<目录 id> \
+  npm run update:publish -- --123 --verify-full
 
-# 只有服务器镜像
-SP_UPDATE_TOKEN='<口令>' npm run update:publish -- --apk <apk 路径> --notes '本次更新……'
+# 直链手动给（123 网页上传后复制）
+SP_UPDATE_TOKEN='<口令>' npm run update:publish -- --url 'https://.../SodiumPet-0.4.2-android.apk'
+
+# 只刷新直链（不重传镜像，沿用服务器上已有的包）
+SP_UPDATE_TOKEN='<口令>' PAN123_CLIENT_ID=... PAN123_CLIENT_SECRET=... npm run update:link
+
+# 只发镜像，客户端走 VPS 下载
+SP_UPDATE_TOKEN='<口令>' npm run update:publish
 ```
 
 - 版本号默认取 `android/app/build.gradle.kts`，可用 `--version` / `--code` 覆盖。
+- 更新说明默认取 `docs/RELEASE-v<版本>.md`，自动压成几百字（去掉标题、安装、已知限制），
+  也可以用 `--notes '...'` / `--notes-file <文件>` 覆盖。
 - 上传的文件名固定为 `SodiumPet-<版本>-android.apk`，镜像就是 `/dl/` 下这个名字。
+- 给了直链就一定校验：默认 `HEAD` 比对大小，加 `--verify-full` 会把直链整个下载下来比 `sha256`。
+  校验不过直接失败，不会把错链接写进清单。
+- 想先看流程不动服务器：加 `--dry-run`。
+- 只更新清单、不传镜像：加 `--no-mirror`（服务器上已有同名镜像时会继续引用它，`npm run update:link` 就是这个组合）。
 - 想回滚或重发旧版本加 `--force`（服务器默认拒绝更低 `versionCode`）。
-- 换 123 直链不用重新上传包：带同样的 `--apk` 再执行一次（会自动覆盖同名镜像并刷新 `url`）。
+- 每次成功写进清单的直链会追加到 `.123-links.jsonl`（已在 `.gitignore` 里），方便排查历史。
+
+### 123 云盘凭据
+
+直链由 123 开放平台接口现取，不走网页：
+
+| 变量 | 用途 |
+| --- | --- |
+| `PAN123_CLIENT_ID` / `PAN123_CLIENT_SECRET` | 开放平台应用的 client_id / client_secret |
+| `PAN123_PARENT_ID` | 目标目录 id（`0` 为根目录，没有就传根目录再按文件名找） |
+
+用的是这几个接口：`/api/v1/access_token` 换 token、`/api/v2/file/list` 找同名文件、
+`/upload/v1/file/create` + `get_upload_url` + `PUT` + `upload_complete` 上传（命中秒传会跳过）、
+`/api/v1/file/download_info` 取直链。实现在 [scripts/pan123.mjs](../scripts/pan123.mjs)。
+
+注意：`download_info` 给的直链有时效，过期后客户端会回落到服务器镜像。
+想换新链接不必重传，重跑一次 `npm run update:publish -- --123` 即可刷新清单里的 `url`。
 
 ## 安全与运维
 
