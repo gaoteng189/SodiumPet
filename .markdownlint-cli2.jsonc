@@ -1,0 +1,13 @@
+{
+  "globs": ["**/*.md"],
+  "ignores": [
+    "node_modules/**",
+    "release/**",
+    "dist/**",
+    "out/**",
+    "android/build/**",
+    "android/app/build/**",
+    "android/.gradle/**",
+    "coverage/**"
+  ]
+}

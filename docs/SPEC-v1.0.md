@@ -8,7 +8,7 @@
 ## 1. 这一版做到哪了
 
 | 能力 | 状态 |
-|---|---|
+| --- | --- |
 | 透明、无边框、置顶、不占任务栏的窗口 | ✅ |
 | 小钠 Live2D 模型（Cubism 5.1 Core）站立、呼吸、物理 | ✅ |
 | 按住拖动窗口位置 | ✅ |
@@ -24,7 +24,7 @@
 
 ## 2. 目录结构（全部在 E 盘）
 
-```
+```text
 E:\SodiumPet\
 ├── 启动小钠.bat        启动入口
 ├── app\                程序本体（out + assets + package.json）
@@ -133,7 +133,7 @@ DeepSeek、OpenAI、Ollama、LM Studio、任何中转。
 
 ### 5.1 生命周期
 
-```
+```text
 E:\SodiumPet\plugins\<id>\
 ├── manifest.json
 └── index.js        // 导出 activate(api), deactivate()
@@ -152,7 +152,7 @@ E:\SodiumPet\plugins\<id>\
 ### 5.2 可用槽位
 
 | 槽位 | 用途 |
-|---|---|
+| --- | --- |
 | `avatar.adapter` | 新增形象类型（3D / GIF / 视频） |
 | `llm.provider` | 接入新的模型服务 |
 | `bark.source` | 自定义台词来源 |
@@ -192,7 +192,7 @@ interface PetAPI {
 ## 7. 已知问题
 
 | 问题 | 说明 |
-|---|---|
+| --- | --- |
 | 窗口偶尔被全屏程序盖住 | 已做 15 秒一次的置顶重申，仍可能被独占全屏压住 |
 | 缩放/位置尚未开放给用户调 | 现在写死在 `skin.json` 的 `calibration` 里 |
 | 托盘图标是程序画的圆点 | 等有正式图标再换 |
