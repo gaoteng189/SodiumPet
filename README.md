@@ -12,7 +12,7 @@
 ## 平台支持
 
 | 平台 | 状态 | 仓库 |
-|---|---|---|
+| --- | --- | --- |
 | Android 8.0+ | 本仓库维护 | 就是这里 |
 | Windows 10/11 | 官方桌面版 | [Tian-XiaRi/SodiumPet](https://github.com/Tian-XiaRi/SodiumPet) |
 | Linux（X11 / Wayland） | 社区移植版 | [git.hinomori-minori.com/deepseek/SodiumPet](https://git.hinomori-minori.com/deepseek/SodiumPet) |
@@ -92,7 +92,7 @@ keyPassword=...
 
 ## 目录结构（移动端相关）
 
-```
+```text
 android/                      Android 工程（悬浮桌宠服务、界面与原生桥接）
 src/renderer/src/platform/    宿主适配层：Android 引擎、SDK 桥、主题、资源路径
 src/renderer/src/mobilechat/  手机端聊天页
