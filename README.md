@@ -23,7 +23,7 @@
 
 - **GitHub Releases（推荐）**：<https://github.com/gaoteng189/SodiumPet/releases/latest>
   - 下载 `SodiumPet-<版本>-android.apk` → 安装 → 打开 → 授予「显示在其他应用上层」→ 点「启动桌宠」
-- **123 云盘（国内加速，每次发布同步更新）**：<https://yun.123pan.cn/?homeFilePath=44846618>
+- **123 云盘（国内加速，每次发布同步更新）**：<https://1820211945.share.123pan.cn/123pan/ofYojv-0rEZh>
   - 与 Releases 同版本同文件，国内下载更快
 
 安装环境：Android 8.0（API 26）及以上，targetSdk 35。APK 使用开发者自签名证书
