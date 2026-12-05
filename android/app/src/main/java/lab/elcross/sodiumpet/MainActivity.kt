@@ -20,9 +20,14 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import java.io.File
 
 /** 启动页：检查悬浮窗权限、启动/停止桌宠，外观跟随面板里的主题设置。 */
 class MainActivity : AppCompatActivity() {
+
+    companion object {
+        const val EXTRA_INSTALL_APK = "installApk"
+    }
 
     private lateinit var root: LinearLayout
     private lateinit var title: TextView
@@ -31,10 +36,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var hint: TextView
     private lateinit var startBtn: Button
     private lateinit var stopBtn: Button
+    private lateinit var updateBtn: Button
     private val secondary = mutableListOf<Button>()
     private var pending: String? = null
     private var waitingPermission = false
     private var startingAt = 0L
+    private var available: UpdateInfo? = null
+    private var checkedThisSession = false
     private val refresh = Runnable { updateLaunch() }
     private lateinit var colors: PetColors
 
@@ -92,6 +100,18 @@ class MainActivity : AppCompatActivity() {
         root.addView(button(getString(R.string.menu_music)) { go("music") })
         root.addView(button(getString(R.string.menu_library)) { go("storage") })
 
+        updateBtn = Button(this).apply {
+            textSize = 14f
+            isAllCaps = false
+            visibility = View.GONE
+            setOnClickListener { available?.let { info -> UpdateFlow(this@MainActivity).prompt(info) } }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(44)
+            ).apply { bottomMargin = dp(10) }
+        }
+        root.addView(updateBtn)
+
         hint = TextView(this).apply {
             text = getString(R.string.home_hint)
             textSize = 11f
@@ -115,6 +135,8 @@ class MainActivity : AppCompatActivity() {
             if (Settings.canDrawOverlays(this)) startRequested() else pending = null
         }
         updateLaunch()
+        autoCheckUpdates()
+        installFromNotification()
     }
 
     override fun onStart() {
@@ -192,6 +214,7 @@ class MainActivity : AppCompatActivity() {
 
         paintButton(startBtn, primary = true)
         paintButton(stopBtn, primary = false)
+        paintButton(updateBtn, primary = true)
         secondary.forEach { paintButton(it, primary = false) }
     }
 
@@ -204,8 +227,28 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun refreshStatus() {
-        val granted = Settings.canDrawOverlays(this)
+    private fun autoCheckUpdates() {
+        if (checkedThisSession || !Updater.autoCheck(this)) return
+        if (System.currentTimeMillis() - Updater.lastCheck(this) < Updater.AUTO_CHECK_INTERVAL_MS) return
+        checkedThisSession = true
+        Updater.check(this) { info, _ ->
+            available = info
+            if (info != null) {
+                updateBtn.text = getString(R.string.update_banner_fmt, info.versionName)
+                updateBtn.visibility = View.VISIBLE
+                paintButton(updateBtn, primary = true)
+            }
+        }
+    }
+
+    private fun installFromNotification() {
+        val path = intent?.getStringExtra(EXTRA_INSTALL_APK) ?: return
+        intent.removeExtra(EXTRA_INSTALL_APK)
+        val apk = File(path)
+        if (apk.isFile) updateBtn.post { Updater.install(this, apk) }
+    }
+
+    private fun refreshStatus() {        val granted = Settings.canDrawOverlays(this)
         val running = PetRuntime.running
         status.text = when {
             running -> getString(R.string.home_status_running)

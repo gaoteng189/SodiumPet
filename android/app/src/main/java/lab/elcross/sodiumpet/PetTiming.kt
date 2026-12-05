@@ -4,6 +4,7 @@ package lab.elcross.sodiumpet
 internal object PetTiming {
     const val SECOND_MS = 1000L
     const val MINUTE_MS = 60_000L
+    const val HOUR_MS = 60 * MINUTE_MS
     /** 启动受权/服务拉起期间的快速轮询 */
     const val POLL_ACTIVE_MS = 150L
     /** 空闲状态下的轮询间隔 */

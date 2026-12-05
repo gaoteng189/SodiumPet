@@ -19,6 +19,16 @@ val cubismSdk = rootProject.file(
 val cubismCore = cubismSdk.resolve("Core/android/Live2DCubismCore.aar")
 val cubismSources = cubismSdk.resolve("Framework/framework/src/main")
 
+// 更新服务器地址与用印：密码不进仓库，靠 local.properties / -PupdateToken / UPDATE_TOKEN 注入
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val updateServer = providers.gradleProperty("updateServer").orElse(providers.environmentVariable("UPDATE_SERVER"))
+    .getOrElse("http://154.40.44.223:38733")
+val updateToken = providers.gradleProperty("updateToken").orElse(providers.environmentVariable("UPDATE_TOKEN"))
+    .getOrElse(localProps.getProperty("updateToken", ""))
+
 val petAssets = tasks.register<Sync>("preparePetAssets") {
     from(rootProject.file("../assets")) { include("skins/**", "stickers/**") }
     from(cubismSources.resolve("assets"))
@@ -35,8 +45,10 @@ android {
         applicationId = "lab.elcross.sodiumpet"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.4.1"
+        versionCode = 8
+        versionName = "0.4.2"
+        buildConfigField("String", "UPDATE_SERVER", "\"$updateServer\"")
+        buildConfigField("String", "UPDATE_TOKEN", "\"$updateToken\"")
     }
 
     signingConfigs {

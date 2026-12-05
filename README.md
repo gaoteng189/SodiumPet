@@ -45,6 +45,9 @@
   歌词浮窗样式，以及高级 JSON 编辑与"恢复内置数据"
 - **MOD 支持**：导入 / 启停 / 删除 `mods/*.json`，可新增或覆盖物品与活动、按 id 删除条目；
   加载前做结构校验，坏文件单独跳过并在页面里报错
+- **在线更新**：设置 → 更新 检查新版本、下载、`sha256` 校验后拉起系统安装；启动页每天自动检查一次，
+  有新版会多出一条提示按钮。清单来自自建更新服务器（`http://154.40.44.223:38733`），
+  安装包优先走 123 云盘直链、失效回落服务器镜像
 - **资料库**：照片（分类 / 收藏 / 导入）、文件袋、知识库、工作区；系统文件选择器导入
 - **多存档与皮肤**：每份存档独立状态与皮肤；支持导入 Live2D 皮肤 zip
 - **外观**：跟随系统深浅色，白 / 黑 / 天蓝三套 Material 3 配色；窄屏侧栏自动折叠
@@ -96,6 +99,8 @@ src/renderer/src/mobilechat/  手机端聊天页
 src/shared/                   与桌面端共用的状态模型、元素表、成就、对话、SSE 解析
 docs/ANDROID.md               Android 版实现与限制说明
 docs/RELEASE-*.md             各版本发布说明
+server/                       更新服务器（清单 + APK 镜像，Python 标准库）
+scripts/publish-update.mjs    发版时上传 APK 并写更新清单
 ```
 
 ## 发布流程（维护者）
@@ -112,7 +117,9 @@ Android 包（桌面版不构建），配置了签名 secrets 会自动把 APK �
      `ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`
    - 签名包必须用同一个 `CN=SodiumPet` 证书，否则老版本无法覆盖安装
 5. 手动发布（CI 没签名，或要补传时）：`node scripts/publish-release.mjs v<版本>`
-6. **同步 123 云盘**：在本机浏览器打开 <https://yun.123pan.cn/?homeFilePath=44846618>，
+6. **推送到更新服务器**：`SP_UPDATE_TOKEN=<口令> npm run update:publish -- --apk release/SodiumPet-<版本>-android.apk --url '<123 直链>'`
+   （CI 配了 `UPDATE_TOKEN` secret 时会自动推一次服务器镜像；之后补 123 直链只需本地重跑这条命令）
+7. **同步 123 云盘**：在本机浏览器打开 <https://yun.123pan.cn/?homeFilePath=44846618>，
    把同一份 APK 上传到该目录，保证与 Release 版本一致
 
 ## 上游同步

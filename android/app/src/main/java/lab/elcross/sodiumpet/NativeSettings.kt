@@ -21,7 +21,8 @@ class NativeSettings(private val activity: UiActivity) {
     private var currentSection = "graphic"
     private val game = NativeGame
     private val sections = linkedMapOf("graphic" to activity.s(R.string.sec_graphic), "interact" to activity.s(R.string.sec_interact), "text" to activity.s(R.string.sec_text),
-        "role" to activity.s(R.string.sec_role), "save" to activity.s(R.string.sec_save), "ai" to "AI", "kb" to activity.s(R.string.sec_kb))
+        "role" to activity.s(R.string.sec_role), "save" to activity.s(R.string.sec_save), "ai" to "AI", "kb" to activity.s(R.string.sec_kb),
+        "update" to activity.s(R.string.sec_update))
 
     fun show(page: NativePage, section: String = currentSection) {
         this.page = page
@@ -40,6 +41,7 @@ class NativeSettings(private val activity: UiActivity) {
             "save" -> profiles()
             "ai" -> ai()
             "kb" -> knowledge()
+            "update" -> updates()
         }
         page.button(activity.s(R.string.settings_exit)) {
             confirm(activity.s(R.string.settings_exit_confirm), activity.s(R.string.settings_exit_action)) {
@@ -61,10 +63,12 @@ class NativeSettings(private val activity: UiActivity) {
         PetChoiceMenu.show(activity, title, choices, selected, onPick = accept)
     }
 
-    private fun edit(label: String, value: String = "", multiline: Boolean = false, accept: (String) -> Unit) {
+    private fun edit(label: String, value: String = "", multiline: Boolean = false, mask: Boolean = false, allowEmpty: Boolean = false,
+                     accept: (String) -> Unit) {
         val field = EditText(activity).apply {
             setSingleLine(!multiline)
             if (multiline) { minLines = 3; maxLines = 8 }
+            if (mask) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             setText(value)
             setSelection(length())
             hint = label
@@ -78,7 +82,7 @@ class NativeSettings(private val activity: UiActivity) {
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val next = field.text.toString().trim()
-                if (next.isEmpty()) field.error = activity.s(R.string.settings_input_required_fmt, label) else {
+                if (next.isEmpty() && !allowEmpty) field.error = activity.s(R.string.settings_input_required_fmt, label) else {
                     accept(next)
                     dialog.dismiss()
                 }
@@ -364,6 +368,22 @@ class NativeSettings(private val activity: UiActivity) {
             }
         }
         dialog.show()
+    }
+
+    private fun updates() {
+        page.section(activity.s(R.string.update_current_fmt, Updater.currentVersion()))
+        page.button(activity.s(R.string.update_check)) { UpdateFlow(activity).checkWithFeedback() }
+        toggle(activity.s(R.string.update_auto), Updater.autoCheck(activity)) { Updater.setAutoCheck(activity, it) }
+        page.button(activity.s(R.string.update_server) + "　" + Updater.server(activity)) {
+            edit(activity.s(R.string.update_server), Updater.server(activity)) { Updater.setServer(activity, it); show(page) }
+        }
+        page.button(activity.s(R.string.update_token) + if (Updater.token(activity).isEmpty()) "" else "　✓") {
+            edit(activity.s(R.string.update_token_saved), "", mask = true, allowEmpty = true) {
+                if (it.isNotEmpty()) Updater.setToken(activity, it)
+                show(page)
+            }
+        }
+        page.text(activity.s(R.string.update_hint))
     }
 
     private fun knowledge() {

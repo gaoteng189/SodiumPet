@@ -1,6 +1,6 @@
 ﻿{
   "name": "xiaona-pet",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "description": "小钠 · 化学元素拟人 Live2D 桌宠（Windows / Linux / macOS）",
   "main": "out/main/index.js",
@@ -17,6 +17,7 @@
     "build:android-assets": "node scripts/build-android-apk.mjs :app:preparePetAssets",
     "android:apk": "node scripts/build-android-apk.mjs assembleDebug",
     "android:apk:release": "node scripts/build-android-apk.mjs assembleRelease",
+    "update:publish": "node scripts/publish-update.mjs",
     "pack": "electron-builder --win dir --x64 && node scripts/set-exe-meta.mjs",
     "dist:win": "npm run pack && node scripts/make-zip.mjs",
     "dist:linux": "electron-builder --linux AppImage deb --x64",

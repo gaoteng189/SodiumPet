@@ -1,0 +1,27 @@
+[Unit]
+Description=SodiumPet update server (version manifest + APK mirror)
+Documentation=https://github.com/gaoteng189/SodiumPet/blob/main/server/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sodiumpet-update
+Group=sodiumpet-update
+WorkingDirectory=/opt/sodiumpet-updater
+ExecStart=/usr/bin/python3 /opt/sodiumpet-updater/server.py --config /etc/sodiumpet-updater/config.json
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+ReadWritePaths=/var/lib/sodiumpet-updater
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

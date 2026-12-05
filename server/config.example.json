@@ -1,0 +1,11 @@
+{
+  "host": "0.0.0.0",
+  "port": 38733,
+  "password": "change-me",
+  "requireToken": true,
+  "dataDir": "/var/lib/sodiumpet-updater",
+  "publicBase": "http://154.40.44.223:38733",
+  "maxUploadBytes": 268435456,
+  "maxAttempts": 10,
+  "blockSeconds": 300
+}

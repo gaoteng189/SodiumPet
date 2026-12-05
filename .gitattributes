@@ -1,0 +1,9 @@
+﻿# 只在需要的地方固定换行：VPS 上的脚本必须是 LF，二进制产物保持原样
+*.sh text eol=lf
+*.py text eol=lf
+*.service text eol=lf
+*.apk binary
+*.png binary
+*.jpg binary
+*.jar binary
+*.aar binary

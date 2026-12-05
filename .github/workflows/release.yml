@@ -18,6 +18,8 @@ on:
         required: false
       ANDROID_KEY_PASSWORD:
         required: false
+      UPDATE_TOKEN:
+        required: false
 
 permissions:
   contents: write
@@ -87,6 +89,8 @@ jobs:
           "CUBISM_JAVA_SDK=$env:RUNNER_TEMP/CubismSdkForJava-5-r.5" >> $env:GITHUB_ENV
 
       - name: Build APK
+        env:
+          UPDATE_TOKEN: ${{ secrets.UPDATE_TOKEN }}
         run: npm run android:apk:release
 
       - name: Collect APK
@@ -119,3 +123,12 @@ jobs:
           files: ${{ steps.apk.outputs.path }}
           fail_on_unmatched_files: true
           generate_release_notes: false
+
+      # 更新服务器挂了不该拖垮发版，所以不阻断；123 直链拿到后可本地重发一次带 --url
+      - name: Publish to update server
+        if: startsWith(github.ref, 'refs/tags/') && steps.signing.outputs.signed == 'true' && secrets.UPDATE_TOKEN != ''
+        continue-on-error: true
+        env:
+          SP_UPDATE_TOKEN: ${{ secrets.UPDATE_TOKEN }}
+          SP_UPDATE_SERVER: ${{ vars.UPDATE_SERVER || 'http://154.40.44.223:38733' }}
+        run: node scripts/publish-update.mjs --apk "${{ steps.apk.outputs.path }}" --notes "见 Release 说明"
