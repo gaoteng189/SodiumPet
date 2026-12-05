@@ -333,6 +333,7 @@
     <string name="settings_ai_temperature">温度（0.2–1.4）</string>
   <string name="settings_ai_effort">推理强度</string>
   <string name="settings_ai_effort_default">默认（不发送）</string>
+  <string name="settings_ai_web_search">问答时自动联网搜索</string>
     <string name="settings_ai_dialog">AI 对话设置</string>
     <string name="settings_ai_temperature_error">请输入 0.2 至 1.4 的数值</string>
     <string name="settings_ai_saved">AI 设置已保存</string>

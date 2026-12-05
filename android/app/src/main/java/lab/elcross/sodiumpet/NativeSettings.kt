@@ -369,6 +369,10 @@ class NativeSettings(private val activity: UiActivity) {
             cfg.put("enabled", it)
             game.write(key, cfg)
         }
+        toggle(activity.s(R.string.settings_ai_web_search), cfg.optBoolean("webSearch", true)) {
+            cfg.put("webSearch", it)
+            game.write(key, cfg)
+        }
         page.button(activity.s(R.string.settings_ai_config)) { editAi(cfg, key) }
     }
 

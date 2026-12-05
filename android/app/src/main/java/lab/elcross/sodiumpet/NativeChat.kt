@@ -251,16 +251,33 @@ class NativeChat(private val activity: UiActivity) {
         return "$base\n称呼主人：$owner。角色：" + game.state.optString("name") + "。当前等级：" + game.level +
             "。经费：" + game.state.optLong("money") + "。当前状态：" + game.stats.toString()
     }
-    private fun knowledge(question: String): String {
-        val terms = Regex("[A-Za-z0-9]{2,}|[\\p{IsHan}]").findAll(question.lowercase()).map { it.value }.toSet()
-        if (terms.isEmpty()) return ""
-        return File(game.home,"kb").listFiles().orEmpty().filter { it.isFile && it.extension.lowercase() in setOf("txt","md") }
-            .mapNotNull { file ->
-                val text = runCatching { file.bufferedReader().use { it.readText().take(20000) } }.getOrNull() ?: return@mapNotNull null
-                val matches = terms.map { text.indexOf(it,ignoreCase=true) }.filter { it >= 0 }
-                if (matches.isEmpty()) null else matches.size to ("【" + file.name + "】" + text.substring((matches.min() - 100).coerceAtLeast(0)).take(550))
-            }.sortedByDescending { it.first }.take(3).joinToString("\n") { it.second }
+    private fun knowledge(question: String, cfg: JSONObject): String {
+        var context = PetKnowledge.search(question)
+        val files = PetKnowledge.files()
+        if (context.isEmpty() && files.isNotEmpty()) {
+            context = "已收录资料：" + files.take(8).joinToString("、") { PetKnowledge.cleanName(it.name) }
+        }
+        // 问「有哪些资料」时把全部名字给模型，避免只看到检索命中的几篇
+        if (files.isNotEmpty() && Regex("知识库|资料库|资料|文档|文件|目录").containsMatchIn(question)) {
+            context = (if (context.isEmpty()) "" else context + "\n\n") + "知识库共 ${files.size} 份资料：" + PetKnowledge.index()
+        }
+        val looksLikeQuestion = Regex("[？?]|吗|呢|为什么|怎么|如何|多少|是什么|谁是|哪里").containsMatchIn(question)
+        if (cfg.optBoolean("webSearch", true) && looksLikeQuestion && question.length >= 6) {
+            val web = runCatching { PetWebSearch.search(question) }.getOrDefault("")
+            if (web.isNotEmpty()) context = (if (context.isEmpty()) "" else context + "\n\n") + "【联网搜索结果】\n" + web
+        }
+        return context
     }
+
+    private fun searchCommand(text: String): String? {
+        val match = Regex("^(?:搜索|帮我查|查一下|search)[:：\\s]+(.+)", RegexOption.IGNORE_CASE).find(text) ?: return null
+        val query = match.groupValues[1].trim()
+        if (query.isEmpty()) return null
+        val results = runCatching { PetWebSearch.search(query) }.getOrDefault("")
+        if (results.isEmpty()) return "（挠头）没查到诶，网络好像不太配合 (・_・;)"
+        return "搜索结果：\n$results\n\n请用小钠的语气、三句话以内总结回答这个问题：「$query」"
+    }
+
     private fun send(text: String) {
         val key = game.profileKey("chatlog")
         activeRequestProfile = game.activeProfile
@@ -288,10 +305,14 @@ class NativeChat(private val activity: UiActivity) {
         val request = JSONObject(cfg.toString())
         worker.execute {
             val result = runCatching {
-                val context = knowledge(text)
+                val command = searchCommand(text)
+                if (command != null && !command.startsWith("搜索结果：")) return@runCatching command
+                val userContent = command ?: text
+                val context = if (command == null) knowledge(text, request) else ""
                 val prompt = if (context.isEmpty()) system else system + "\n【知识库参考】\n" + context
                 val history = JSONArray().put(JSONObject().put("role","system").put("content",prompt))
-                messages.rows().forEach { history.put(it) }
+                messages.rows().dropLast(1).forEach { history.put(it) }
+                history.put(JSONObject().put("role","user").put("content",userContent))
                 requestStream(request,history)
             }
             activity.runOnUiThread {
