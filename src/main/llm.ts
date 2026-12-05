@@ -59,7 +59,12 @@ export class ChatService {
       }
     ]
 
-    const url = `${cfg.baseUrl.replace(/\/+$/, '')}/chat/completions`
+    // 兼容用户直接填完整 endpoint（如智谱 .../v4/chat/completions）
+    const base = String(cfg.baseUrl || '')
+      .trim()
+      .replace(/\/+$/, '')
+      .replace(/\/chat\/completions$/i, '')
+    const url = `${base}/chat/completions`
     const res = await fetch(url, {
       method: 'POST',
       headers: {
@@ -71,7 +76,8 @@ export class ChatService {
         messages,
         temperature: cfg.temperature,
         max_tokens: 320,
-        stream: true
+        stream: true,
+        ...(cfg.reasoningEffort ? { reasoning_effort: cfg.reasoningEffort } : {})
       }),
       signal: AbortSignal.timeout(45_000)
     })
@@ -84,8 +90,21 @@ export class ChatService {
 
     const reader = res.body.getReader()
     const decoder = new TextDecoder('utf-8')
-    let full = ''
+    let raw = ''
+    let shown = 0
     let buf = ''
+    const sanitize = (text: string): string =>
+      text
+        // 完整的 think 块
+        .replace(/<think[\s\S]*?<\/think>/gi, '')
+        .replace(/<thinking[\s\S]*?<\/thinking>/gi, '')
+        // 还没闭合的 think 块（流式中途）
+        .replace(/<think(?![^<]*<\/think)[\s\S]*$/i, '')
+        .replace(/<thinking(?![^<]*<\/thinking)[\s\S]*$/i, '')
+        // 残留标签与特殊 token
+        .replace(/<\/?(?:think|thinking)>/gi, '')
+        .replace(/<\|[^|]*\|>/g, '')
+        .replace(/^[\s\S]*?/g, '')
 
     for (;;) {
       const { done, value } = await reader.read()
@@ -93,8 +112,8 @@ export class ChatService {
       buf += decoder.decode(value, { stream: true })
       const lines = buf.split('\n')
       buf = lines.pop() ?? ''
-      for (const raw of lines) {
-        const line = raw.trim()
+      for (const ln of lines) {
+        const line = ln.trim()
         if (!line.startsWith('data:')) continue
         const data = line.slice(5).trim()
         if (data === '[DONE]') continue
@@ -102,10 +121,16 @@ export class ChatService {
           const json = JSON.parse(data) as {
             choices?: Array<{ delta?: { content?: string } }>
           }
-          const delta = json.choices?.[0]?.delta?.content ?? ''
+          const d = json.choices?.[0]?.delta ?? {}
+          // reasoning_content 是模型的思考过程，不展示
+          const delta = (d as { content?: string }).content ?? ''
           if (delta) {
-            full += delta
-            onChunk(delta)
+            raw += delta
+            const text = sanitize(raw)
+            if (text.length > shown) {
+              onChunk(text.slice(shown))
+              shown = text.length
+            }
           }
         } catch {
           // 忽略不完整的 JSON 行
@@ -113,7 +138,8 @@ export class ChatService {
       }
     }
 
-    if (!full.trim()) throw new Error('空回复')
+    const full = sanitize(raw).trim()
+    if (!full) throw new Error('空回复（模型只输出了思考内容？）')
 
     this.history.push({ role: 'user', content: text }, { role: 'assistant', content: full })
     const cap = cfg.maxHistory * 2

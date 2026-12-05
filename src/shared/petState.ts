@@ -63,7 +63,9 @@ export const DECAY_PER_MIN = {
   paraffin: 0.3,
   electron: 0.25,
   mood: 0.12,
-  oxidation: 0.15
+  oxidation: 0.15,
+  /** 好感度也会缓慢下降，需要互动维持 */
+  bond: 0.05
 }
 
 export const STAT_META: Record<StatKey, { label: string; color: string; hint: string }> = {
@@ -72,7 +74,7 @@ export const STAT_META: Record<StatKey, { label: string; color: string; hint: st
   electron: { label: '电子数', color: '#6aa8ff', hint: '低于 15 会变成 Na⁺ 眩晕态' },
   mood: { label: '心情', color: '#ff8fb1', hint: '影响表情和台词' },
   oxidation: { label: '氧化度', color: '#b06ad8', hint: '越高越暗，需要抛光' },
-  bond: { label: '好感度', color: '#ff7ad9', hint: '只涨不掉' }
+  bond: { label: '好感度', color: '#ff7ad9', hint: '会随时间缓慢下降，多互动会涨' }
 }
 
 export function clamp(v: number, min = 0, max = 100): number {
@@ -331,6 +333,8 @@ export interface PetConfig {
   edgeSnap: boolean
   /** 显示模式变化（多为游戏切全屏）时自动收起桌宠 */
   autoHideFullscreen: boolean
+  /** 对话时允许联网搜索 */
+  webSearch: boolean
   panelPos?: { x: number; y: number }
 }
 
@@ -362,6 +366,7 @@ export const DEFAULT_CONFIG: PetConfig = {
   cropRight: 0,
   topmost: true,
   clickThrough: false,
+  webSearch: true,
   autoStart: false,
   edgeSnap: true,
   autoHideFullscreen: true
@@ -390,6 +395,8 @@ export function applyElapsed(save: PetSave, seconds: number, now = Date.now(), c
   }
   const moodRate = DECAY_PER_MIN.mood * (s.satiety < 20 || s.oxidation > 70 ? 1.5 : 1)
   if (!asleep) s.mood = clampStat(s.mood - moodRate * m, save)
+  // 好感度缓慢下降（睡觉时同样减半）
+  s.bond = clampStat(s.bond - DECAY_PER_MIN.bond * m * slow, save)
 
   if (save.job && now >= save.job.endAt) {
     const job = save.job
@@ -474,7 +481,7 @@ export function tickRates(s: Stats): Record<StatKey, number> {
     electron: -DECAY_PER_MIN.electron / 60,
     mood: -moodRate / 60,
     oxidation: oxRate / 60,
-    bond: 0
+    bond: -DECAY_PER_MIN.bond / 60
   }
 }
 
@@ -551,8 +558,8 @@ export function rest(save: PetSave, now = Date.now()): ActionResult {
 export function petHead(save: PetSave, now = Date.now()): ActionResult {
   const until = save.cooldowns.pet ?? 0
   if (now < until) return { ok: false, message: '再摸就秃了' }
-  save.stats.mood = clamp(save.stats.mood + 4)
-  save.stats.bond = clamp(save.stats.bond + 1)
+  save.stats.mood = clampStat(save.stats.mood + 4, save)
+  save.stats.bond = clampStat(save.stats.bond + 1, save)
   save.cooldowns.pet = now + 20_000
   return { ok: true, message: '嘿嘿' }
 }

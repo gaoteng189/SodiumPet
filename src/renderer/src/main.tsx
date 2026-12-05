@@ -25,6 +25,8 @@ async function pick(): Promise<React.ComponentType> {
       return (await import('./chat/ChatBar')).default
     case 'chat-page':
       return (await import('./mobilechat/MobileChat')).default
+    case 'chatlog':
+      return (await import('./chatlog/ChatLog')).default
     case 'storage':
       return (await import('./storage/Storage')).default
     case 'detail':

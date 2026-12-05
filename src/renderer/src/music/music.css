@@ -280,3 +280,24 @@ body,
 .music-row .music-row-name {
   cursor: pointer;
 }
+
+/* 多音乐文件夹 */
+.music-dir-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 6px 2px 0;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+}
+.music-dir-x {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.6;
+  padding: 0 2px;
+}
+.music-dir-x:hover { opacity: 1; }

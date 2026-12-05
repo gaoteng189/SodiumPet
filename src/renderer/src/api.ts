@@ -55,8 +55,13 @@ export interface PetApi {
     nextAt: number
   }>
   openMusic: () => void
-  chooseMusicDir: () => Promise<{ dir: string; tracks: Array<{ name: string; file: string }> }>
-  listMusic: () => Promise<{ dir: string; tracks: Array<{ name: string; file: string }> }>
+  openChatLog: () => void
+  getChatHistory: () => Promise<Array<{ role: 'user' | 'assistant'; text: string; at: number }>>
+  clearChatHistory: () => Promise<Array<{ role: 'user' | 'assistant'; text: string; at: number }>>
+  onChatLogUpdated: (cb: () => void) => () => void
+  chooseMusicDir: () => Promise<{ dir: string; dirs?: Array<{ path: string; name: string }>; tracks: Array<{ name: string; file: string; dirName?: string }> }>
+  removeMusicDir: (path: string) => Promise<{ dir: string; dirs?: Array<{ path: string; name: string }>; tracks: Array<{ name: string; file: string; dirName?: string }> }>
+  listMusic: () => Promise<{ dir: string; dirs?: Array<{ path: string; name: string }>; tracks: Array<{ name: string; file: string; dirName?: string }> }>
   getMusicBase: () => Promise<string>
   getMusicPlaylist: () => Promise<Array<{ name: string; file: string }>>
   addMusicPlaylist: (t: { name: string; file: string }) => Promise<Array<{ name: string; file: string }>>
@@ -65,7 +70,11 @@ export interface PetApi {
   sendMusicNow: (payload: unknown) => void
   onMusicNow: (cb: (p: unknown) => void) => () => void
   onMusicList: (
-    cb: (p: { dir: string; tracks: Array<{ name: string; file: string }> }) => void
+    cb: (p: {
+      dir: string
+      dirs?: Array<{ path: string; name: string }>
+      tracks: Array<{ name: string; file: string; dirName?: string }>
+    }) => void
   ) => () => void
   openLyric: () => void
   closeLyric: () => void

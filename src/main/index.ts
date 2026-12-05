@@ -448,10 +448,10 @@ function registerProtocol(): void {
         abs = path.join(dir, rel)
         root = dir
       } else if (url.host === 'music') {
-        const dir = readMusicDir()
-        if (!dir) return new Response('no music dir', { status: 404 })
-        abs = path.join(dir, rel)
-        root = dir
+        const resolved = resolveMusicFile(rel)
+        if (!resolved) return new Response('no music dir', { status: 404 })
+        abs = resolved
+        root = path.dirname(resolved)
       } else if (url.host === 'data') {
         abs = path.join(HOME, 'data', rel)
         root = path.join(HOME, 'data')
@@ -1135,6 +1135,11 @@ function bubbleStreamChunk(chunk: string): void {
 }
 
 function bubbleStreamEnd(full: string): void {
+  if (lastChatUser) {
+    appendChatHistory('user', lastChatUser)
+    appendChatHistory('assistant', full)
+    lastChatUser = ''
+  }
   const duration = Math.min(20_000, 2500 + full.length * 90)
   sendBubbleStream('pet:bubble:stream:end', { duration })
   if (bubbleTimer) clearTimeout(bubbleTimer)
@@ -1510,21 +1515,68 @@ function musicConfigPath(): string {
   return path.join(HOME, 'data', 'music.json')
 }
 
-function readMusicDir(): string {
-  try {
-    const cfg = JSON.parse(fs.readFileSync(musicConfigPath(), 'utf8')) as { dir?: string }
-    if (cfg.dir && fs.existsSync(cfg.dir)) return cfg.dir
-  } catch {
-    /* 忽略 */
-  }
-  return ''
+export interface MusicDirEntry {
+  path: string
+  name: string
 }
 
-function scanMusic(): { dir: string; tracks: Array<{ name: string; file: string }> } {
-  const dir = readMusicDir()
-  if (!dir) return { dir: '', tracks: [] }
-  const tracks: Array<{ name: string; file: string }> = []
-  const walk = (folder: string, rel: string): void => {
+/** 读取所有音乐目录（兼容旧的单 dir 配置） */
+function readMusicDirs(): MusicDirEntry[] {
+  try {
+    const cfg = JSON.parse(fs.readFileSync(musicConfigPath(), 'utf8')) as {
+      dirs?: MusicDirEntry[]
+      dir?: string
+    }
+    let list = Array.isArray(cfg.dirs) ? cfg.dirs.filter((d) => d?.path && fs.existsSync(d.path)) : []
+    if (list.length === 0 && cfg.dir && fs.existsSync(cfg.dir)) {
+      list = [{ path: cfg.dir, name: path.basename(cfg.dir) }]
+    }
+    const used = new Map<string, number>()
+    return list.map((d) => {
+      const base = (d.name || path.basename(d.path)).trim() || '音乐'
+      const n = used.get(base) ?? 0
+      used.set(base, n + 1)
+      return { path: d.path, name: n === 0 ? base : `${base} (${n + 1})` }
+    })
+  } catch {
+    return []
+  }
+}
+
+function writeMusicDirs(dirs: MusicDirEntry[]): void {
+  try {
+    fs.writeFileSync(musicConfigPath(), JSON.stringify({ dirs }, null, 2), 'utf8')
+  } catch (err) {
+    console.error('[music] 保存目录失败', err)
+  }
+}
+
+/** 兼容旧调用：返回第一个目录 */
+function readMusicDir(): string {
+  return readMusicDirs()[0]?.path ?? ''
+}
+
+/** 把 `目录名/相对路径` 解析成绝对路径（多音乐文件夹） */
+function resolveMusicFile(rel: string): string | null {
+  const [rawName, ...rest] = rel.split('/')
+  const name = decodeURIComponent(rawName || '')
+  const dirs = readMusicDirs()
+  const entry = dirs.find((d) => d.name === name) ?? dirs[0]
+  if (!entry) return null
+  const sub = rest.join('/')
+  const abs = path.join(entry.path, sub)
+  return isInside(entry.path, abs) ? abs : null
+}
+
+function scanMusic(): {
+  dir: string
+  dirs: MusicDirEntry[]
+  tracks: Array<{ name: string; file: string; dirName: string }>
+} {
+  const dirs = readMusicDirs()
+  if (dirs.length === 0) return { dir: '', dirs: [], tracks: [] }
+  const tracks: Array<{ name: string; file: string; dirName: string }> = []
+  const walk = (folder: string, rel: string, dirName: string): void => {
     let entries: fs.Dirent[] = []
     try {
       entries = fs.readdirSync(folder, { withFileTypes: true })
@@ -1532,14 +1584,18 @@ function scanMusic(): { dir: string; tracks: Array<{ name: string; file: string 
       return
     }
     for (const e of entries) {
-      if (e.isDirectory()) walk(path.join(folder, e.name), rel + e.name + '/')
+      if (e.isDirectory()) walk(path.join(folder, e.name), rel + e.name + '/', dirName)
       else if (MUSIC_EXT.test(e.name)) {
-        tracks.push({ name: e.name.replace(MUSIC_EXT, ''), file: rel + e.name })
+        tracks.push({
+          name: e.name.replace(MUSIC_EXT, ''),
+          file: encodeURIComponent(dirName) + '/' + rel + e.name,
+          dirName
+        })
       }
     }
   }
-  walk(dir, '')
-  return { dir, tracks }
+  for (const d of dirs) walk(d.path, '', d.name)
+  return { dir: dirs.map((d) => d.path).join('  |  '), dirs, tracks }
 }
 
 let musicServerPort = 0
@@ -1547,15 +1603,9 @@ let musicServerPort = 0
 function startMusicServer(): void {
   const server = http.createServer((req, res) => {
     try {
-      const dir = readMusicDir()
-      if (!dir) {
-        res.writeHead(404)
-        res.end()
-        return
-      }
       const rel = decodeURIComponent((req.url ?? '/').split('?')[0]).replace(/^\/+/, '')
-      const abs = path.join(dir, rel)
-      if (!isInside(dir, abs) || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
+      const abs = resolveMusicFile(rel)
+      if (!abs || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
         res.writeHead(404)
         res.end()
         return
@@ -1610,6 +1660,66 @@ function startMusicServer(): void {
       musicServerPort = addr.port
       console.log('[music server] http://127.0.0.1:' + musicServerPort)
     }
+  })
+}
+
+// ---------------------------------------------------------------- 对话窗口
+let chatLogWindow: BrowserWindow | null = null
+let lastChatUser = ''
+
+function chatHistoryPath(): string {
+  return path.join(profileRoot(), 'chat-history.json')
+}
+
+function readChatHistory(): Array<{ role: 'user' | 'assistant'; text: string; at: number }> {
+  try {
+    const raw = JSON.parse(fs.readFileSync(chatHistoryPath(), 'utf8'))
+    return Array.isArray(raw) ? raw : []
+  } catch {
+    return []
+  }
+}
+
+function appendChatHistory(role: 'user' | 'assistant', text: string): void {
+  if (!text) return
+  try {
+    const list = readChatHistory()
+    list.push({ role, text, at: Date.now() })
+    fs.writeFileSync(chatHistoryPath(), JSON.stringify(list.slice(-400), null, 2), 'utf8')
+    chatLogWindow?.webContents.send('pet:chatlog:updated')
+  } catch (err) {
+    console.error('[chatlog] 写入失败', err)
+  }
+}
+
+function createChatLogWindow(): void {
+  if (chatLogWindow && !chatLogWindow.isDestroyed()) {
+    chatLogWindow.show()
+    chatLogWindow.focus()
+    return
+  }
+  chatLogWindow = new BrowserWindow({
+    icon: stickerIcon('20.0.png'),
+    width: 520,
+    height: 720,
+    minWidth: 380,
+    minHeight: 480,
+    show: false,
+    frame: false,
+    resizable: true,
+    backgroundColor: '#0d1017',
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false
+    }
+  })
+  hardenWindow(chatLogWindow)
+  chatLogWindow.loadFile(path.join(__dirname, '../renderer/index.html'), { query: { view: 'chatlog' } })
+  chatLogWindow.once('ready-to-show', () => chatLogWindow?.show())
+  chatLogWindow.on('closed', () => {
+    chatLogWindow = null
   })
 }
 
@@ -2381,7 +2491,11 @@ function registerIpc(): void {
     return next
   })
   guardedHandle(ipcMain, 'pet:chat', async (_e, text: string) => {
-    const t = String(text ?? '').trim().slice(0, 300)
+    const t = String(text ?? '')
+      .replace(/<\/?(?:think|thinking)>/gi, '')
+      .replace(/<\|[^|]*\|>/g, '')
+      .trim()
+      .slice(0, 300)
     if (!t) return { ok: false, reply: '' }
     say('（思考中…）', 1200)
     const eff = chatEffect(t)
@@ -2390,6 +2504,7 @@ function registerIpc(): void {
       mainWindow?.webContents.send('pet:toast', eff.toast)
     }
     bubbleStreamStart()
+    lastChatUser = t
     try {
       let reply: string
       // 识图 / 看屏幕
@@ -2436,7 +2551,26 @@ function registerIpc(): void {
           )
         }
       } else {
-        const kbCtx = kb.search(t)
+        // 关键词没命中时也把资料清单带上，避免「明明加了资料却不被引用」
+        const kbHits = kb.search(t)
+        const kbFiles = kb.list()
+        const asksIndex = /(知识库|资料库|资料|文档|文件|目录)/.test(t) && kbFiles.length > 0
+        let kbCtx = kbHits || (kbFiles.length ? `已收录资料：${kbFiles.slice(0, 8).map((f) => f.name).join('、')}` : '')
+        // 问「有哪些资料」时，把全部文件名给模型，避免只看到检索命中的几篇
+        if (asksIndex) {
+          const idx = kb.docIndex()
+          kbCtx = (kbCtx ? kbCtx + '\n\n' : '') + `知识库共 ${kbFiles.length} 份资料：${idx}`
+        }
+        // 问句自动联网搜索（可在设置里关）
+        const looksLikeQuestion = /[？?]|吗|呢|为什么|怎么|如何|多少|是什么|谁是|哪里/.test(t)
+        if (store.getConfig().webSearch && looksLikeQuestion && t.length >= 6) {
+          try {
+            const web = await webSearchAll(t)
+            if (web) kbCtx = (kbCtx ? kbCtx + '\n\n' : '') + '【联网搜索结果】\n' + web
+          } catch {
+            /* 搜索失败不影响正常对话 */
+          }
+        }
         reply = await chatService.askStream(
           t,
           (chunk) => bubbleStreamChunk(chunk),
@@ -2464,7 +2598,25 @@ function registerIpc(): void {
       return { ok: true, reply, effect: eff?.toast ?? '' }
     } catch (err) {
       console.error('[llm] 流式失败', err)
-      const fallback = '（缩了缩）网络好像不太通……等我一下下 (・_・;)'
+      const raw = String((err as Error)?.message ?? err)
+      let hint = ''
+      const m = raw.match(/HTTP (\d{3})\s*(.*)/s)
+      if (m) {
+        const code = m[1]
+        const body = m[2].replace(/\s+/g, ' ').slice(0, 160)
+        if (code === '401' || code === '403') hint = '密钥不对或没有权限'
+        else if (code === '404') hint = '接口地址不对（检查是否少了 /v1 或多写了路径）'
+        else if (code === '400') hint = '模型名或参数不对（DeepSeek 官方只有 deepseek-chat / deepseek-reasoner）'
+        else if (code === '429') hint = '请求太频繁或额度用完了'
+        else if (Number(code) >= 500) hint = '服务端错误，稍后再试'
+        hint += `（HTTP ${code}）`
+        if (body) hint += '：' + body
+      } else if (/timeout|abort/i.test(raw)) {
+        hint = '请求超时'
+      } else {
+        hint = raw.slice(0, 120)
+      }
+      const fallback = `（小声）这次没连上……${hint}`
       bubbleStreamChunk(fallback)
       bubbleStreamEnd(fallback)
       return { ok: false, reply: fallback }
@@ -2911,6 +3063,16 @@ function registerIpc(): void {
 
   guardedOn(ipcMain, 'pet:storage:open', () => createStorageWindow())
   guardedOn(ipcMain, 'pet:music:open', () => createMusicWindow())
+  guardedOn(ipcMain, 'pet:chatlog:open', () => createChatLogWindow())
+  guardedHandle(ipcMain, 'pet:chatlog:list', () => readChatHistory())
+  guardedHandle(ipcMain, 'pet:chatlog:clear', () => {
+    try {
+      fs.writeFileSync(chatHistoryPath(), '[]', 'utf8')
+    } catch {
+      /* ignore */
+    }
+    return []
+  })
   guardedOn(ipcMain, 'pet:lyric:open', () => createLyricWindow())
   guardedOn(ipcMain, 'pet:lyric:close', () => {
     lyricWindow?.close()
@@ -2921,15 +3083,20 @@ function registerIpc(): void {
       properties: ['openDirectory']
     })
     if (res.canceled || !res.filePaths.length) return scanMusic()
-    try {
-      fs.writeFileSync(
-        musicConfigPath(),
-        JSON.stringify({ dir: res.filePaths[0] }, null, 2),
-        'utf8'
-      )
-    } catch (err) {
-      console.error('[music] 保存目录失败', err)
+    const picked = res.filePaths[0]
+    const dirs = readMusicDirs()
+    if (!dirs.some((d) => path.resolve(d.path).toLowerCase() === path.resolve(picked).toLowerCase())) {
+      dirs.push({ path: picked, name: path.basename(picked) })
+      writeMusicDirs(dirs)
     }
+    const data = scanMusic()
+    for (const w of BrowserWindow.getAllWindows()) {
+      if (!w.isDestroyed()) w.webContents.send('pet:music:list', data)
+    }
+    return data
+  })
+  guardedHandle(ipcMain, 'pet:music:remove', (_e, target: string) => {
+    writeMusicDirs(readMusicDirs().filter((d) => d.path !== String(target)))
     const data = scanMusic()
     for (const w of BrowserWindow.getAllWindows()) {
       if (!w.isDestroyed()) w.webContents.send('pet:music:list', data)
@@ -2963,12 +3130,10 @@ function registerIpc(): void {
   })
   guardedHandle(ipcMain, 'pet:music:lyric', (_e, file: string) => {
     try {
-      const dir = readMusicDir()
-      if (!dir) return ''
+      // 多音乐文件夹下 file 带「目录名/相对路径」前缀，必须用 resolveMusicFile 解析
       const rel = String(file).replace(MUSIC_EXT, '.lrc')
-      const p = path.join(dir, rel)
-      if (!isInside(dir, p)) return ''
-      if (!fs.existsSync(p)) return ''
+      const p = resolveMusicFile(rel)
+      if (!p || !fs.existsSync(p)) return ''
       return fs.readFileSync(p, 'utf8')
     } catch {
       return ''

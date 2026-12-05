@@ -12,7 +12,7 @@ interface SubItem {
   label: string
   tab?: string
   arg?: string
-  action?: 'sleep' | 'storage' | 'editor' | 'music' | 'quit' | 'canceljob'
+  action?: 'sleep' | 'storage' | 'editor' | 'music' | 'quit' | 'canceljob' | 'chatwindow'
 }
 
 const CATS: Array<{ id: Cat; label: string }> = [
@@ -83,7 +83,8 @@ export default function Menu(): React.ReactElement {
       { label: '学习', tab: 'interact', arg: 'study' },
       { label: '工作', tab: 'interact', arg: 'work' },
       { label: '玩耍', tab: 'interact', arg: 'play' },
-      { label: '听歌', action: 'music' }
+      { label: '听歌', action: 'music' },
+      { label: '对话窗口', action: 'chatwindow' }
     ],
     shop: [{ label: flavor === 'normal' ? '商店' : '试剂店', tab: 'shop' }],
     settings: [
@@ -118,6 +119,10 @@ export default function Menu(): React.ReactElement {
     }
     if (item.action === 'music') {
       api()?.openMusic()
+      return
+    }
+    if (item.action === 'chatwindow') {
+      api()?.openChatLog()
       return
     }
     if (item.action === 'quit') {

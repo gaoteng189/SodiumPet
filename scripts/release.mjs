@@ -18,7 +18,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
 const dryRun = args.includes('--dry-run')
 const version = args.find((a) => /^\d+\.\d+\.\d+$/.test(a))
-const KEEP = Number(process.env.GITEE_KEEP || 5)
+// Gitee 策略：只保留最近 3 个版本，且只留安装包（setup 分卷），绿色版以 GitHub 为准
+const KEEP = Number(process.env.GITEE_KEEP || 3)
 const GH_TOKEN = process.env.GITHUB_TOKEN || ''
 const GT_TOKEN = process.env.GITEE_TOKEN || ''
 const GH_REPO = 'Tian-XiaRi/SodiumPet'
@@ -99,6 +100,16 @@ async function pruneGitee() {
     .filter((r) => r.count > 0)
     .sort((a, b) => cmpVer(b.tag, a.tag))
   const toPrune = withAssets.slice(KEEP)
+  // 绿色版（win64.7z.*）一律不留在 Gitee
+  for (const r of withAssets) {
+    const files = await api(`https://gitee.com/api/v5/repos/${GT_REPO}/releases/${r.id}/attach_files?access_token=${GT_TOKEN}`)
+    for (const f of files) {
+      if (/win64\.7z\./i.test(f.name)) {
+        console.log(`  - 删除 Gitee 绿色版 ${r.tag}/${f.name}`)
+        if (!dryRun) await fetch(`https://gitee.com/api/v5/repos/${GT_REPO}/releases/${r.id}/attach_files/${f.id}?access_token=${GT_TOKEN}`, { method: 'DELETE' })
+      }
+    }
+  }
   for (const r of toPrune) {
     const files = await api(`https://gitee.com/api/v5/repos/${GT_REPO}/releases/${r.id}/attach_files?access_token=${GT_TOKEN}`)
     for (const f of files) {

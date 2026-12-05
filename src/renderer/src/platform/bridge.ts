@@ -121,6 +121,7 @@ function installUiBridge(native: NonNullable<ReturnType<typeof androidNative>>):
     openDataDir: () => native.openDir(''),
     openDetail: () => native.openActivity('detail', '', ''),
     openChat: () => native.openActivity('chat', '', ''),
+    openChatLog: () => native.openActivity('chat', '', ''),
     setChatExpanded: () => undefined,
     openEditor: () => native.toast('安卓版暂不支持编辑模式'),
     getCatalog: () => req('catalog:get'),
@@ -133,7 +134,8 @@ function installUiBridge(native: NonNullable<ReturnType<typeof androidNative>>):
     removeMod: async () => [],
     getChatPresets: () => req('chat:presets'),
     openMusic: () => native.toast('安卓版暂不支持本地音乐'),
-    chooseMusicDir: async () => ({ dir: '', tracks: [] }),
+    chooseMusicDir: async () => ({ dir: '', dirs: [], tracks: [] }),
+    removeMusicDir: async () => ({ dir: '', dirs: [], tracks: [] }),
     listMusic: async () => ({ dir: '', tracks: [] }),
     getMusicBase: async () => '',
     getMusicPlaylist: async () => [],
@@ -211,6 +213,17 @@ function installUiBridge(native: NonNullable<ReturnType<typeof androidNative>>):
     importFiles: () => req<FileMeta[]>('files:import', [], 120_000),
     getBubble: () => req('bubble:get'),
     getChatLog: () => req('chat:log'),
+    getChatHistory: async () => {
+      const log = await req<Array<{ role: 'user' | 'assistant'; text: string; at: number }>>(
+        'chat:log'
+      ).catch(() => [])
+      return log ?? []
+    },
+    clearChatHistory: async () => {
+      await req('chat:clear').catch(() => undefined)
+      return []
+    },
+    onChatLogUpdated: () => () => undefined,
     onChat: (cb) =>
       on('chat', ((p: { event: string; text?: string }) => cb(p as never)) as Listener),
     clearChat: async () => {

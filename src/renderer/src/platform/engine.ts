@@ -1600,6 +1600,7 @@ export class PetEngine {
       openDataDir: () => native?.openDir(''),
       openDetail: () => native?.openActivity('detail', '', ''),
       openChat: () => native?.openActivity('chat', '', ''),
+      openChatLog: () => native?.openActivity('chat', '', ''),
       setChatExpanded: () => undefined,
       openEditor: () => native?.toast('安卓版暂不支持编辑模式'),
       getCatalog: async () => snapshotCatalog() as unknown as { items: unknown[]; jobs: unknown[] },
@@ -1612,7 +1613,8 @@ export class PetEngine {
       removeMod: async () => [],
       getChatPresets: async () => this.getAvailablePresets(this.currentFlavor()),
       openMusic: () => native?.toast('安卓版暂不支持本地音乐'),
-      chooseMusicDir: async () => ({ dir: '', tracks: [] }),
+      chooseMusicDir: async () => ({ dir: '', dirs: [], tracks: [] }),
+      removeMusicDir: async () => ({ dir: '', dirs: [], tracks: [] }),
       listMusic: async () => ({ dir: '', tracks: [] }),
       getMusicBase: async () => '',
       getMusicPlaylist: async () => [],
@@ -1680,6 +1682,12 @@ export class PetEngine {
       delKb: async (name) => this.delKb(name),
       getBubble: async () => this.getBubble(),
       getChatLog: async () => this.getChatLog(),
+      getChatHistory: async () => this.getChatLog(),
+      clearChatHistory: async () => {
+        this.clearChat()
+        return []
+      },
+      onChatLogUpdated: () => () => undefined,
       onChat: (cb) =>
         this.on('chat', ((p: { event: string; text?: string }) =>
           cb(p as { event: 'user' | 'start' | 'chunk' | 'end' | 'error' | 'clear'; text?: string })) as Listener),
