@@ -59,6 +59,18 @@ function digest(file) {
   return createHash('sha256').update(readFileSync(file)).digest('hex')
 }
 
+/** android/local.properties 已在 .gitignore 里，本机凭据放这里就不用每次导出环境变量。 */
+function localProperties() {
+  const file = join(root, 'android', 'local.properties')
+  const props = {}
+  if (!existsSync(file)) return props
+  for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const match = /^\s*([\w.]+)\s*=\s*(.*)$/.exec(line)
+    if (match) props[match[1]] = match[2].trim().replace(/\\:/g, ':').replace(/\\\\/g, '\\')
+  }
+  return props
+}
+
 /** 把发版说明压成气泡能干看的一段：去掉标题、代码块和「安装 / 已知限制」这类运维段落。 */
 function summarizeNotes(markdown, limit = 600) {
   const lines = []
@@ -81,21 +93,28 @@ function summarizeNotes(markdown, limit = 600) {
   return text.length > limit ? `${text.slice(0, limit)}…` : text
 }
 
-/** 从 123 云盘取直链：目录里已有同名同大小的文件就复用，否则先上传。 */
-async function resolveFrom123(apk, fileName, size) {
-  const clientId = arg('client-id', process.env.PAN123_CLIENT_ID || '')
-  const clientSecret = arg('client-secret', process.env.PAN123_CLIENT_SECRET || '')
+/** 从 123 云盘取直链：目录里已有内容完全一致的文件就复用，否则先上传。 */
+async function resolveFrom123(apk, fileName) {
+  const props = localProperties()
+  const clientId = arg('client-id', process.env.PAN123_CLIENT_ID || props.pan123ClientId || '')
+  const clientSecret = arg('client-secret', process.env.PAN123_CLIENT_SECRET || props.pan123ClientSecret || '')
   if (!clientId || !clientSecret) throw new Error('缺少 PAN123_CLIENT_ID / PAN123_CLIENT_SECRET')
-  const folder = arg('folder', process.env.PAN123_PARENT_ID || '0')
+  const folder = arg('folder', process.env.PAN123_PARENT_ID || props.pan123ParentId || '0')
 
   const token = await fetchToken(clientId, clientSecret)
+  const etag = createHash('md5').update(readFileSync(apk)).digest('hex')
   const existing = await findFile(token, folder, fileName)
-  if (existing && Number(existing.Size ?? existing.size ?? 0) === size) {
-    const fileId = existing.FileId ?? existing.fileId
-    console.log(`123 云盘已有 ${fileName}（fileId ${fileId}），直接取直链`)
-    return fetchDownloadUrl(token, fileId)
+  if (existing) {
+    const fileId = existing.fileId ?? existing.FileId
+    // 用 md5 判断是不是同一个包，比只看大小可靠
+    if (String(existing.etag ?? '').toLowerCase() === etag) {
+      console.log(`123 云盘已有同一份 ${fileName}（fileId ${fileId}），直接取直链`)
+      return fetchDownloadUrl(token, fileId)
+    }
+    console.log(`123 云盘上的 ${fileName} 内容不是这一版（etag ${String(existing.etag ?? '').slice(0, 8)}…），重新上传`)
+  } else {
+    console.log(`123 云盘没有 ${fileName}，开始上传`)
   }
-  console.log(existing ? `123 云盘上的 ${fileName} 大小不符，重新上传` : `123 云盘没有 ${fileName}，开始上传`)
 
   const uploaded = await uploadFile(token, folder, apk, fileName)
   console.log(`已上传到 123 云盘（fileId ${uploaded.fileId}${uploaded.reused ? '，秒传' : ''}）`)
@@ -116,7 +135,7 @@ async function verifyLink(url, apk, size, full) {
 
 async function main() {
   const server = (process.env.SP_UPDATE_SERVER || 'http://154.40.44.223:38733').replace(/\/+$/, '')
-  const token = process.env.SP_UPDATE_TOKEN || ''
+  const token = process.env.SP_UPDATE_TOKEN || localProperties().updateToken || ''
   if (!token) throw new Error('缺少 SP_UPDATE_TOKEN（更新服务器密码）')
 
   const apk = resolve(arg('apk', join(root, 'android', 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk')))
@@ -132,14 +151,20 @@ async function main() {
   const notes = arg('notes') || (existsSync(notesFile) ? summarizeNotes(readFileSync(notesFile, 'utf8')) : '')
 
   let link = arg('url')
+  let linkFailed = false
   if (!link && flag('123')) {
     try {
-      link = await resolveFrom123(apk, fileName, size)
+      link = await resolveFrom123(apk, fileName)
     } catch (error) {
-      // 直链只是加速手段，取不到就退回服务器镜像，不要因此挡住发版
-      console.warn(`123 云盘取直链失败，本次只用服务器镜像：${error.message}`)
+      linkFailed = true
+      console.warn(`123 云盘取直链失败：${error.message}`)
     }
   }
+  // 本次的目的就是刷新直链时，拿不到就别发清单，否则会把已有的 123 地址冲掉
+  if (linkFailed && flag('no-mirror')) {
+    throw new Error('只刷新直链的调用没有拿到直链，已中止发布')
+  }
+  if (linkFailed) console.warn('本次只用服务器镜像，客户端直接走 VPS 下载')
   if (link) {
     await verifyLink(link, apk, size, flag('verify-full'))
     if (flag('dry-run')) {

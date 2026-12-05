@@ -7,11 +7,22 @@
  */
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-
 const BASE = 'https://open-api.123pan.com'
 const PLATFORM = 'open_platform'
 const UPLOAD_POLL_TIMES = 60
 const UPLOAD_POLL_MS = 1000
+
+/**
+ * 123 的常见错误码补一句人话，避免只看到 5113 不知道干什么。
+ */
+function hint(code, message) {
+  const table = {
+    5113: '123 云盘未开通自用下载流量（或已用尽），需要在 123 后台购买流量包后再取直链',
+    401: 'token 过期，重新获取即可',
+  }
+  const extra = table[code]
+  return extra ? `${message}（${extra}）` : message
+}
 
 /** 统一处理 123 的 `{code, message, data}` 信封：code 非 0 一律当失败，避免把错误当成空数据。 */
 async function call(path, { method = 'GET', token = '', body } = {}) {
@@ -32,10 +43,10 @@ async function call(path, { method = 'GET', token = '', body } = {}) {
     throw new Error(`${path} 返回的不是 JSON（HTTP ${response.status}）：${text.slice(0, 200)}`)
   }
   if (!response.ok) {
-    throw new Error(`${path} HTTP ${response.status}：${payload.message || text.slice(0, 200)}`)
+    throw new Error(`${path} HTTP ${response.status}：${hint(payload.code, payload.message || text.slice(0, 200))}`)
   }
   if (payload.code !== 0) {
-    throw new Error(`${path} code=${payload.code}：${payload.message || '未知错误'}`)
+    throw new Error(`${path} code=${payload.code}：${hint(payload.code, payload.message || '未知错误')}`)
   }
   return payload.data ?? {}
 }
@@ -65,9 +76,16 @@ export async function listFiles(token, parentFileId = '0') {
   return files
 }
 
+/** 123 的字段是小写的（fileId / filename / etag / size），同名文件可能有多个，取最新那个。 */
+export function fileNameOf(file) {
+  return String(file.filename ?? file.fileName ?? file.FileName ?? '')
+}
+
 export async function findFile(token, parentFileId, fileName) {
-  const files = await listFiles(token, parentFileId)
-  return files.find((file) => (file.FileName ?? file.fileName) === fileName) ?? null
+  const wanted = fileName.toLowerCase()
+  const matches = (await listFiles(token, parentFileId)).filter((file) => fileNameOf(file).toLowerCase() === wanted)
+  matches.sort((a, b) => String(b.updateAt ?? '').localeCompare(String(a.updateAt ?? '')))
+  return matches[0] ?? null
 }
 
 export async function fetchDownloadUrl(token, fileId) {

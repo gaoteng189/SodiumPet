@@ -121,8 +121,11 @@ Android 包（桌面版不构建），配置了签名 secrets 会自动把 APK �
    （配了 `PAN123_CLIENT_ID` / `PAN123_CLIENT_SECRET` 时会自动上传到 123 云盘并取直链；
    目录 id 用 `PAN123_PARENT_ID` 指定；不传直链就只发服务器镜像）
    - CI 在打 tag 且配了 `UPDATE_TOKEN` 时会自动跑这一步，123 凭据放在
-     `PAN123_CLIENT_ID` / `PAN123_CLIENT_SECRET` secret 与 `PAN123_PARENT_ID` variable 里
-   - 直链过期后重跑这条命令即可刷新清单，不用重传包
+     `PAN123_CLIENT_ID` / `PAN123_CLIENT_SECRET` secret 与 `PAN123_PARENT_ID` variable 里；
+     本机也可以把 `pan123ClientId` / `pan123ClientSecret` / `pan123ParentId`
+     写进 `android/local.properties`（已 gitignore）
+   - 123 的 `download_info` 要「自用下载流量」，没开通时会降级成只发镜像并给出提示
+   - 直链过期后 `npm run update:link` 刷新清单，不会重传包
 7. **同步 123 云盘**：在本机浏览器打开 <https://yun.123pan.cn/?homeFilePath=44846618>，
    把同一份 APK 上传到该目录，保证与 Release 版本一致（第 6 步已用 `--123` 上传过可跳过）
 
