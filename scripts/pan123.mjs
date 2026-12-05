@@ -203,6 +203,13 @@ export async function enableDirectLink(token, folderId) {
   }
 }
 
+/** 剩余「自用下载流量」（字节）。直链空间的下载不计入这个额度。 */
+export async function remainingTraffic(token) {
+  const data = await call('/api/v1/user/info', { token })
+  const value = data.directTraffic ?? data.DirectTraffic
+  return value === undefined ? null : Number(value)
+}
+
 /** 稳定直链：`https://vip.123pan.cn/<uid>/<路径>/<文件名>`，不签名、不过期。 */
 export async function directLinkUrl(token, fileId) {
   const data = await call(`/api/v1/direct-link/url?fileID=${fileId}`, { token })

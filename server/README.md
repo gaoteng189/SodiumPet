@@ -121,8 +121,13 @@ SP_UPDATE_TOKEN='<口令>' npm run update:publish
 `access_token` 接口有频率限制，所以脚本会把 token 连同 `expiredAt` 缓存到 `.123-token.json`
 （已 gitignore），到期前 5 分钟才重新申请；也可以先用 `PAN123_TOKEN` 顶一段时间。
 
-> 直链流量：`download_info` 的临时地址走「自用下载流量」，免费账号每天 1 GB；
-> 直链空间（`direct-link`）的流量单独计，用量看 `GET /api/v1/direct-link/traffic` 日志接口。
+> **流量怎么算**（2026-12-05 在本项目账号上实测）：
+> - 直链空间（`direct-link/url` 那种 `cdn.123clouddisk.com/...` 地址）下载**不占用**
+>   「自用下载流量」——完整下一次 10.35 MB 的 APK，`/api/v1/user/info` 的 `directTraffic` 前后一致。
+> - `download_info` 那种带 `t=` 签名的临时地址才走「自用下载流量」，免费账号 1 GB/天
+>   （超出报 `5113`）；买了流量包后额度按 `directTraffic` 字段显示剩余字节。
+> - 所以分发主路径用直链空间，流量包只影响「直链空间没开成、回退临时地址」这种兜底场景。
+> - 发版脚本跑完会打印 `自用下载流量剩余：X GiB`，方便随时看。
 
 也可以在 `android/local.properties`（已在 `.gitignore` 里）写同义的小写键，
 本机发版就不用每次导出环境变量：

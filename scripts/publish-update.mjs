@@ -22,6 +22,7 @@ import {
   findFile,
   probe,
   refreshDirectLinkCache,
+  remainingTraffic,
   resolveFolder,
   resolveToken,
   trashFiles,
@@ -152,12 +153,12 @@ async function resolveFrom123(apk, fileName) {
     // 换了内容后刷新缓存，避免直链还吐旧包
     await refreshDirectLinkCache(token).catch(() => {})
   }
-  // 稳定直链优先；个别账号没开直链空间时退回带签名的临时地址
+  // 稳定直链优先；个别账号没开直链空间时退回带签名的临时地址（那个会消耗自用下载流量）
   try {
-    return await directLinkUrl(token, fileId)
+    return { url: await directLinkUrl(token, fileId), stable: true, token }
   } catch (error) {
     console.warn(`稳定直链取不到（${error.message}），回退到临时下载地址`)
-    return fetchDownloadUrl(token, fileId)
+    return { url: await fetchDownloadUrl(token, fileId), stable: false, token }
   }
 }
 
@@ -202,9 +203,13 @@ async function main() {
 
   let link = arg('url')
   let linkFailed = false
+  let panToken = ''
   if (!link && flag('123')) {
     try {
-      link = await resolveFrom123(apk, fileName)
+      const resolved = await resolveFrom123(apk, fileName)
+      link = resolved.url
+      panToken = resolved.token
+      if (!resolved.stable) console.warn('清单里用的是会过期的临时地址，客户端过期后只能走镜像')
     } catch (error) {
       linkFailed = true
       console.warn(`123 云盘取直链失败：${error.message}`)
@@ -280,6 +285,10 @@ async function main() {
   console.log(`  直链：${latest.url || '（无）'}`)
   console.log(`  镜像：${latest.mirror || '（无）'}`)
   console.log(`  sha256：${latest.sha256}`)
+  if (panToken) {
+    const left = await remainingTraffic(panToken).catch(() => null)
+    if (left !== null) console.log(`  自用下载流量剩余：${(left / 1024 ** 3).toFixed(2)} GiB（直链空间的下载不计入）`)
+  }
 }
 
 main().catch((error) => {
