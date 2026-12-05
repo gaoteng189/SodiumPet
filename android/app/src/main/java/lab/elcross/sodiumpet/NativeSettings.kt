@@ -6,9 +6,12 @@ import android.app.TimePickerDialog
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.text.InputType
 import android.view.Gravity
+import android.view.View
 import android.widget.*
+import androidx.core.graphics.ColorUtils
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -18,22 +21,25 @@ import kotlin.math.roundToInt
 
 class NativeSettings(private val activity: UiActivity) {
     private lateinit var page: NativePage
-    private var currentSection = "graphic"
     private val game = NativeGame
-    private val sections = linkedMapOf("graphic" to activity.s(R.string.sec_graphic), "interact" to activity.s(R.string.sec_interact), "text" to activity.s(R.string.sec_text),
-        "role" to activity.s(R.string.sec_role), "save" to activity.s(R.string.sec_save), "ai" to "AI", "kb" to activity.s(R.string.sec_kb),
-        "update" to activity.s(R.string.sec_update))
+    private data class Category(val title: Int, val summary: Int, val icon: Int)
+    private val sections = linkedMapOf(
+        "graphic" to Category(R.string.sec_graphic, R.string.summary_graphic, R.drawable.ic_settings_display),
+        "interact" to Category(R.string.sec_interact, R.string.summary_interact, R.drawable.ic_settings_interact),
+        "text" to Category(R.string.sec_text, R.string.summary_text, R.drawable.ic_settings_text),
+        "role" to Category(R.string.sec_role, R.string.summary_role, R.drawable.ic_settings_role),
+        "save" to Category(R.string.sec_save, R.string.summary_save, R.drawable.ic_settings_save),
+        "ai" to Category(R.string.sec_ai, R.string.summary_ai, R.drawable.ic_settings_ai),
+        "kb" to Category(R.string.sec_kb, R.string.summary_kb, R.drawable.ic_settings_knowledge),
+        "update" to Category(R.string.sec_update, R.string.update_current_fmt, R.drawable.ic_settings_update)
+    )
 
-    fun show(page: NativePage, section: String = currentSection) {
+    fun sectionTitle(section: String): String? = sections[section]?.let { activity.s(it.title) }
+
+    fun show(page: NativePage, section: String) {
         this.page = page
-        currentSection = section.takeIf { it in sections } ?: "graphic"
         page.body.removeAllViews()
-        page.button(activity.s(R.string.settings_pick_section) + "　" + sections.getValue(currentSection) + "　▾") {
-            choose(activity.s(R.string.settings_pick_section), sections.values.toList(), sections.keys.indexOf(currentSection)) {
-                activity.navigate("settings", sections.keys.elementAt(it))
-            }
-        }
-        when (currentSection) {
+        when (section) {
             "graphic" -> graphics()
             "interact" -> interaction()
             "text" -> flavor()
@@ -42,6 +48,47 @@ class NativeSettings(private val activity: UiActivity) {
             "ai" -> ai()
             "kb" -> knowledge()
             "update" -> updates()
+            else -> overview()
+        }
+    }
+
+    private fun overview() {
+        for ((key, category) in sections) {
+            val summary = if (key == "update") activity.s(category.summary, Updater.currentVersion()) else activity.s(category.summary)
+            val colors = page.colors
+            val row = LinearLayout(activity).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = page.dp(68)
+                setPaddingRelative(page.dp(16), page.dp(8), page.dp(16), page.dp(8))
+                background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(colors.accent, 48)),
+                    GradientDrawable().apply { setColor(colors.surface); cornerRadius = page.dp(14).toFloat() }, null)
+                isFocusable = true
+                setOnClickListener { activity.navigate("settings", key) }
+            }
+            val icon = ImageView(activity).apply {
+                setImageResource(category.icon)
+                setColorFilter(colors.onSurface)
+                setPadding(page.dp(8), page.dp(8), page.dp(8), page.dp(8))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(ColorUtils.blendARGB(colors.surface, colors.accent, 0.22f))
+                }
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            row.addView(icon, LinearLayout.LayoutParams(page.dp(38), page.dp(38)).apply { marginEnd = page.dp(14) })
+            val labels = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+            labels.addView(TextView(activity).apply {
+                text = activity.s(category.title)
+                textSize = 17f
+                setTextColor(colors.onSurface)
+            })
+            labels.addView(TextView(activity).apply {
+                text = summary
+                textSize = 13f
+                setTextColor(colors.onVariant)
+            })
+            row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+            page.body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = page.dp(6) })
         }
         page.button(activity.s(R.string.settings_exit)) {
             confirm(activity.s(R.string.settings_exit_confirm), activity.s(R.string.settings_exit_action)) {
@@ -187,7 +234,7 @@ class NativeSettings(private val activity: UiActivity) {
             page.button("$label　$value") {
                 TimePickerDialog(activity, { _, hour, minute ->
                     update(key, String.format(Locale.ROOT, "%02d:%02d", hour, minute))
-                    show(page)
+                    activity.refresh()
                 }, value.substringBefore(':').toIntOrNull()?.coerceIn(0, 23) ?: 0,
                     value.substringAfter(':').toIntOrNull()?.coerceIn(0, 59) ?: 0, true).show()
             }
@@ -201,7 +248,7 @@ class NativeSettings(private val activity: UiActivity) {
         page.button(choices[key] ?: choices.getValue("auto")) {
             choose(activity.s(R.string.settings_flavor), choices.values.toList(), choices.keys.indexOf(key)) {
                 update("flavorMode", choices.keys.elementAt(it))
-                show(page)
+                activity.refresh()
             }
         }
         page.text(activity.s(R.string.settings_flavor_hint))
@@ -221,13 +268,13 @@ class NativeSettings(private val activity: UiActivity) {
         for ((id, name) in skins()) {
             val active = id == game.config.optString("currentSkin", "xiaona")
             page.section(name + if (active) activity.s(R.string.settings_current_role) else "")
-            if (!active) page.button(activity.s(R.string.settings_switch_to_fmt, name)) { update("currentSkin", id); show(page) }
+            if (!active) page.button(activity.s(R.string.settings_switch_to_fmt, name)) { update("currentSkin", id); activity.refresh() }
             if (id != "xiaona") page.button(activity.s(R.string.action_rename)) {
                 edit(activity.s(R.string.settings_role_name), name) { next ->
                     val manifest = File(game.home, "skins/$id/skin.json")
                     runCatching { manifest.writeText(JSONObject(manifest.readText()).put("name", next).toString(2)) }
                         .onFailure { message(activity.s(R.string.settings_role_rename_failed)) }
-                    show(page)
+                    activity.refresh()
                 }
             }
         }
@@ -244,15 +291,15 @@ class NativeSettings(private val activity: UiActivity) {
                 PetChoiceMenu.show(activity, name, actions) { i ->
                     when (actions[i]) {
                         activity.s(R.string.settings_switch) -> { game.switchProfile(id); activity.recreate() }
-                        activity.s(R.string.action_rename) -> edit(activity.s(R.string.settings_profile_name), name) { game.renameProfile(id, it); show(page) }
-                        activity.s(R.string.action_delete) -> confirm(activity.s(R.string.settings_delete_profile_fmt, name), activity.s(R.string.action_delete)) { game.deleteProfile(id); show(page) }
+                        activity.s(R.string.action_rename) -> edit(activity.s(R.string.settings_profile_name), name) { game.renameProfile(id, it); activity.refresh() }
+                        activity.s(R.string.action_delete) -> confirm(activity.s(R.string.settings_delete_profile_fmt, name), activity.s(R.string.action_delete)) { game.deleteProfile(id); activity.refresh() }
                     }
                 }
             }
         }
         page.button(activity.s(R.string.settings_new_profile)) {
             val skins = skins()
-            fun create(id: String) = edit(activity.s(R.string.settings_new_profile_name)) { game.createProfile(it, id); show(page) }
+            fun create(id: String) = edit(activity.s(R.string.settings_new_profile_name)) { game.createProfile(it, id); activity.refresh() }
             if (skins.size == 1) create(skins.keys.first()) else choose(activity.s(R.string.settings_new_profile_role), skins.values.toList(), -1) {
                 create(skins.keys.elementAt(it))
             }
@@ -262,7 +309,7 @@ class NativeSettings(private val activity: UiActivity) {
         page.button(birthday.ifEmpty { activity.s(R.string.settings_set_birthday) }) {
             DatePickerDialog(activity, { _, _, month, day ->
                 message(game.action("birthday:set", String.format(Locale.ROOT, "%02d-%02d", month + 1, day)))
-                show(page)
+                activity.refresh()
             }, 2000, (birthday.substringBefore('-').toIntOrNull() ?: 1) - 1, birthday.substringAfter('-').toIntOrNull() ?: 1).show()
         }
         page.text(activity.s(R.string.settings_birthday_hint))
@@ -281,7 +328,7 @@ class NativeSettings(private val activity: UiActivity) {
         fun storeCards(next: JSONArray, active: String) {
             val latest = (game.read(key) as? JSONObject) ?: JSONObject()
             game.write(key, latest.put("personas", next).put("activePersona", active))
-            show(page)
+            activity.refresh()
         }
         page.section(activity.s(R.string.settings_persona_cards))
         if (card != null) {
@@ -369,8 +416,10 @@ class NativeSettings(private val activity: UiActivity) {
     }
 
     private fun updates() {
-        page.section(activity.s(R.string.update_current_fmt, Updater.currentVersion()))
-        page.button(activity.s(R.string.update_check)) { UpdateFlow(activity).checkWithFeedback() }
+        val version = page.section(activity.s(R.string.update_current_fmt, Updater.currentVersion()))
+        page.button(activity.s(R.string.update_check)) {
+            UpdateFlow(activity).checkWithFeedback { version.isAttachedToWindow }
+        }
         toggle(activity.s(R.string.update_auto), Updater.autoCheck(activity)) { Updater.setAutoCheck(activity, it) }
         page.text(activity.s(R.string.update_hint))
     }
@@ -382,7 +431,7 @@ class NativeSettings(private val activity: UiActivity) {
             page.button(file.name) {
                 confirm(activity.s(R.string.settings_kb_delete_fmt, file.name), activity.s(R.string.action_delete)) {
                     if (!file.delete()) message(activity.s(R.string.settings_delete_failed))
-                    show(page)
+                    activity.refresh()
                 }
             }
         }

@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="nav_back_home">Back to home</string>
+    <string name="nav_back_settings">Back to settings categories</string>
+    <string name="nav_back">Back to previous page</string>
     <string name="app_name">SodiumPet</string>
     <string name="overlay_channel">Desktop pet</string>
     <string name="overlay_notification">Sodium is on your screen</string>
@@ -251,7 +254,13 @@
     <string name="status_hungry">Hungry</string>
     <string name="status_happy">Feeling great</string>
     <string name="status_fine">Fine</string>
-    <string name="settings_pick_section">Section</string>
+    <string name="summary_graphic">Scale, theme and accent color</string>
+    <string name="summary_interact">Touch, sleep schedule and lyrics</string>
+    <string name="summary_text">Chemistry and everyday wording</string>
+    <string name="summary_role">Switch characters and import skins</string>
+    <string name="summary_save">Profiles, birthday and mods</string>
+    <string name="summary_ai">Personas, models and API connection</string>
+    <string name="summary_kb">Manage saved reference documents</string>
     <string name="settings_exit">Quit pet</string>
     <string name="settings_exit_confirm">Quit the pet?</string>
     <string name="settings_exit_action">Quit</string>

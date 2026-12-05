@@ -120,7 +120,7 @@ internal object Updater {
     fun download(context: Context, info: UpdateInfo, onProgress: (Int) -> Unit, onDone: (File) -> Unit, onError: (Exception) -> Unit) {
         val app = context.applicationContext
         Thread {
-            val result = runCatching { transfer(app, info, onProgress) }
+            val result = runCatching { transfer(app, info) { percent -> post { onProgress(percent) } } }
             post { result.fold(onDone) { onError(it as? Exception ?: RuntimeException(it)) } }
         }.start()
     }
@@ -267,10 +267,11 @@ internal object Updater {
 /** 检查更新 → 提示 → 下载 → 安装的完整交互，设置页和启动页共用。 */
 internal class UpdateFlow(private val activity: Activity) {
 
-    fun checkWithFeedback() {
+    fun checkWithFeedback(isCurrentPage: () -> Boolean) {
         val notice = Toast.makeText(activity, activity.s(R.string.update_checking), Toast.LENGTH_SHORT).apply { show() }
         Updater.check(activity) { info, error ->
             notice.cancel()
+            if (activity.isFinishing || activity.isDestroyed || !isCurrentPage()) return@check
             when {
                 info != null -> prompt(info)
                 error != null -> Toast.makeText(activity, activity.s(R.string.update_failed_fmt, error), Toast.LENGTH_LONG).show()
@@ -298,13 +299,16 @@ internal class UpdateFlow(private val activity: Activity) {
         val sheet = PetChoiceMenu.show(activity, activity.s(R.string.update_dialog_title), emptyList(),
             message = activity.s(R.string.update_downloading_fmt, 0), progress = true, cancelable = false)
         Updater.download(activity, info, onProgress = { percent ->
-            sheet.progress?.progress = percent
-            if (!activity.isFinishing) sheet.message?.text = activity.s(R.string.update_downloading_fmt, percent)
+            if (sheet.dialog.isShowing && !activity.isDestroyed) {
+                sheet.progress?.progress = percent
+                sheet.message?.text = activity.s(R.string.update_downloading_fmt, percent)
+            }
         }, onDone = { apk ->
-            if (!activity.isFinishing) sheet.dismiss()
-            if (!Updater.install(activity, apk)) Updater.notifyReady(activity, info, apk)
+            val inForeground = !activity.isFinishing && !activity.isDestroyed && sheet.dialog.window?.decorView?.hasWindowFocus() == true
+            if (!activity.isDestroyed) sheet.dismiss()
+            if (!inForeground || !Updater.install(activity, apk)) Updater.notifyReady(activity, info, apk)
         }, onError = { error ->
-            if (!activity.isFinishing) sheet.dismiss()
+            if (!activity.isDestroyed) sheet.dismiss()
             Toast.makeText(activity, activity.s(R.string.update_failed_fmt, error.message ?: ""), Toast.LENGTH_LONG).show()
         })
     }

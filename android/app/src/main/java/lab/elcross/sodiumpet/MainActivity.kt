@@ -95,11 +95,6 @@ class MainActivity : AppCompatActivity() {
             status.postDelayed({ refreshStatus() }, 300)
         }
 
-        root.addView(button(getString(R.string.menu_feed)) { go("feed") })
-        root.addView(button(getString(R.string.menu_chat)) { go("chat") })
-        root.addView(button(getString(R.string.menu_music)) { go("music") })
-        root.addView(button(getString(R.string.menu_library)) { go("storage") })
-
         updateBtn = Button(this).apply {
             textSize = 14f
             isAllCaps = false
@@ -111,6 +106,11 @@ class MainActivity : AppCompatActivity() {
             ).apply { bottomMargin = dp(10) }
         }
         root.addView(updateBtn)
+        root.addView(button(getString(R.string.nav_settings)) { UiActivity.start(this, "settings") })
+        root.addView(button(getString(R.string.menu_feed)) { go("feed") })
+        root.addView(button(getString(R.string.menu_chat)) { go("chat") })
+        root.addView(button(getString(R.string.menu_music)) { go("music") })
+        root.addView(button(getString(R.string.menu_library)) { go("storage") })
 
         hint = TextView(this).apply {
             text = getString(R.string.home_hint)
@@ -125,6 +125,11 @@ class MainActivity : AppCompatActivity() {
         setContentView(ScrollView(this).apply { isFillViewport = true; addView(root) })
         colors = PetUiTheme.resolve(this)
         applyTheme()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
     }
 
     override fun onResume() {

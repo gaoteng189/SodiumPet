@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="nav_back_home">返回主界面</string>
+    <string name="nav_back_settings">返回设置分类</string>
+    <string name="nav_back">返回上一页</string>
     <!-- 原有条目 -->
     <string name="app_name">小钠桌宠</string>
     <string name="overlay_channel">桌面桌宠</string>
@@ -252,7 +255,13 @@
     <string name="status_hungry">肚子在叫</string>
     <string name="status_happy">心情很好</string>
     <string name="status_fine">还好</string>
-    <string name="settings_pick_section">设置分类</string>
+    <string name="summary_graphic">缩放、主题和主色</string>
+    <string name="summary_interact">触摸、作息和歌词浮窗</string>
+    <string name="summary_text">化学风格与普通风格</string>
+    <string name="summary_role">切换角色和导入皮肤</string>
+    <string name="summary_save">存档切换、生日和 MOD</string>
+    <string name="summary_ai">人设卡、模型和接口</string>
+    <string name="summary_kb">管理已保存的参考文档</string>
     <string name="settings_exit">退出桌宠</string>
     <string name="settings_exit_confirm">退出桌宠？</string>
     <string name="settings_exit_action">退出</string>
