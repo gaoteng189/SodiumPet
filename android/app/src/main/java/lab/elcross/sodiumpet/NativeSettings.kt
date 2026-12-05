@@ -395,6 +395,28 @@ class NativeSettings(private val activity: UiActivity) {
         if (cfg.optString("apiKey").isNotEmpty()) secret.hint = activity.s(R.string.settings_ai_key_saved)
         val temperature = field(activity.s(R.string.settings_ai_temperature), cfg.optDouble("temperature", 0.9).toString(),
             InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
+        val efforts = listOf("", "low", "medium", "high")
+        var effort = cfg.optString("reasoningEffort").takeIf { it in efforts } ?: ""
+        body.addView(TextView(activity).apply {
+            text = activity.s(R.string.settings_ai_effort)
+            setPadding(0, page.dp(8), 0, 0)
+        })
+        val effortLabels = efforts.map { label ->
+            if (label.isEmpty()) activity.s(R.string.settings_ai_effort_default) else label
+        }.toTypedArray()
+        val effortPicker = Spinner(activity).apply {
+            adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_item, effortLabels)
+                .also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            setSelection(efforts.indexOf(effort))
+            contentDescription = activity.s(R.string.settings_ai_effort)
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    effort = efforts[position]
+                }
+                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            }
+        }
+        body.addView(effortPicker)
         val dialog = AlertDialog.Builder(activity).setTitle(activity.s(R.string.settings_ai_dialog)).setView(ScrollView(activity).apply { addView(body) })
             .setNegativeButton(activity.s(R.string.action_cancel), null).setPositiveButton(activity.s(R.string.action_save), null).create()
         dialog.setOnShowListener {
@@ -406,6 +428,7 @@ class NativeSettings(private val activity: UiActivity) {
                 }
                 cfg.put("userName", name.text.toString().trim()).put("baseUrl", url.text.toString().trim())
                     .put("model", model.text.toString().trim()).put("temperature", temp)
+                    .put("reasoningEffort", effort)
                 if (secret.text.isNotEmpty()) cfg.put("apiKey", secret.text.toString().trim())
                 game.write(key, cfg)
                 dialog.dismiss()

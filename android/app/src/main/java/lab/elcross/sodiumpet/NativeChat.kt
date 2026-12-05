@@ -151,6 +151,97 @@ class NativeChat(private val activity: UiActivity) {
             "抛光|擦一擦|变暗" to mapOf("mood" to 2,"bond" to 1))
         rules.firstOrNull { Regex(it.first).containsMatchIn(text) }?.let { game.applyEffects(JSONObject(it.second)) }
     }
+    /**
+     * 边流式边过滤模型的思考内容：<think>…</think> / <thinking>…</thinking> 整段丢弃
+     * （含还没闭合的），顺带丢掉 <|…|> 特殊 token 与 BOM。只吐出确定不会再变的正文，
+     * 所以已显示的文本不会回退。
+     */
+    private class ThinkFilter(private val sink: (String) -> Unit) {
+        private val open = "<think>"
+        private val openAlt = "<thinking>"
+        private val close = "</think>"
+        private val closeAlt = "</thinking>"
+        private val hold = StringBuilder()
+        private val all = StringBuilder()
+        private var inside = false
+        private var discarding = false
+
+        fun push(chunk: String) {
+            for (c in chunk) {
+                if (c == '\uFEFF') continue
+                hold.append(c)
+                when {
+                    discarding -> {
+                        if (hold.endsWith("|>") || hold.length > 64) {
+                            hold.setLength(0)
+                            discarding = false
+                        }
+                    }
+                    inside -> {
+                        if (endsWith(close) || endsWith(closeAlt)) {
+                            hold.setLength(0)
+                            inside = false
+                        } else if (hold.length > closeAlt.length) {
+                            hold.delete(0, hold.length - closeAlt.length)
+                        }
+                    }
+                    endsWith(open) || endsWith(openAlt) -> {
+                        hold.setLength(0)
+                        inside = true
+                    }
+                    endsWith(close) || endsWith(closeAlt) -> hold.setLength(0)
+                    hold.endsWith("<|") -> {
+                        val prefix = hold.substring(0, hold.length - 2)
+                        if (prefix.isNotEmpty()) {
+                            all.append(prefix)
+                            sink(prefix)
+                        }
+                        hold.setLength(0)
+                        discarding = true
+                    }
+                    else -> {
+                        val keep = pendingTagLength(hold)
+                        if (hold.length > keep) {
+                            val emit = hold.substring(0, hold.length - keep)
+                            hold.delete(0, hold.length - keep)
+                            if (emit.isNotEmpty()) {
+                                all.append(emit)
+                                sink(emit)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        fun finish(): String {
+            if (!inside && !discarding && hold.isNotEmpty() && hold.length > pendingTagLength(hold)) {
+                all.append(hold)
+                sink(hold.toString())
+            }
+            hold.setLength(0)
+            inside = false
+            discarding = false
+            return all.toString()
+        }
+
+        /** hold 末尾有多少字符还可能是 think 标签的开头，需要先压住 */
+        private fun pendingTagLength(text: StringBuilder): Int {
+            for (len in minOf(text.length, closeAlt.length) downTo 1) {
+                val tail = text.substring(text.length - len)
+                if (open.startsWith(tail, true) || openAlt.startsWith(tail, true) ||
+                    close.startsWith(tail, true) || closeAlt.startsWith(tail, true)
+                ) return len
+                if (tail == "<|") return len
+            }
+            return 0
+        }
+
+        private fun endsWith(tag: String): Boolean =
+            hold.length >= tag.length &&
+                hold.regionMatches(hold.length - tag.length, tag, 0, tag.length, ignoreCase = true)
+    }
+
     private fun systemPrompt(cfg: JSONObject): String {
         val card = cfg.optJSONArray("personas")?.rows()?.find { it.optString("id") == cfg.optString("activePersona","xiaona") }
         val persona = card?.optString("prompt")?.trim().orEmpty()
@@ -238,12 +329,21 @@ class NativeChat(private val activity: UiActivity) {
             http.setRequestProperty("Authorization","Bearer " + cfg.getString("apiKey"))
             val body = JSONObject().put("model",cfg.optString("model","deepseek-chat")).put("messages",history)
                 .put("temperature",cfg.optDouble("temperature",0.9)).put("stream",true)
+            val effort = cfg.optString("reasoningEffort")
+            if (effort in setOf("low","medium","high")) body.put("reasoning_effort",effort)
             http.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             if (http.responseCode !in 200..299) error("HTTP ${http.responseCode}")
-            val output = StringBuilder()
+            val filter = ThinkFilter { chunk ->
+                activity.runOnUiThread {
+                    if (!pending || closed || activeRequestProfile != game.activeProfile) return@runOnUiThread
+                    streaming += chunk
+                    val lines = transcript ?: return@runOnUiThread
+                    (lines.getChildAt(lines.childCount - 1) as? TextView)?.text = streaming
+                }
+            }
             http.inputStream.bufferedReader().use { reader ->
                 if (http.contentType.orEmpty().contains("application/json")) {
-                    output.append(JSONObject(reader.readText()).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content"))
+                    filter.push(JSONObject(reader.readText()).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content"))
                 } else {
                     while (!closed) {
                         val line = reader.readLine() ?: break
@@ -252,17 +352,11 @@ class NativeChat(private val activity: UiActivity) {
                         if (raw == "[DONE]") break
                         val delta = JSONObject(raw).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")?.optString("content").orEmpty()
                         if (delta.isEmpty() || delta == "null") continue
-                        output.append(delta)
-                        activity.runOnUiThread {
-                            if (!pending || closed || activeRequestProfile != game.activeProfile) return@runOnUiThread
-                            streaming += delta
-                            val lines = transcript ?: return@runOnUiThread
-                            (lines.getChildAt(lines.childCount - 1) as? TextView)?.text = streaming
-                        }
+                        filter.push(delta)
                     }
                 }
             }
-            return output.toString().ifBlank { error(activity.s(R.string.chat_no_reply)) }
+            return filter.finish().trim().ifBlank { error(activity.s(R.string.chat_no_reply)) }
         } finally { http.disconnect(); connection = null }
     }
     fun close() { closed = true; connection?.disconnect(); worker.shutdownNow() }

@@ -330,6 +330,8 @@
     <string name="settings_ai_key">API key</string>
     <string name="settings_ai_key_saved">Saved · leave blank to keep</string>
     <string name="settings_ai_temperature">Temperature (0.2–1.4)</string>
+  <string name="settings_ai_effort">Reasoning effort</string>
+  <string name="settings_ai_effort_default">Default (not sent)</string>
     <string name="settings_ai_dialog">AI chat settings</string>
     <string name="settings_ai_temperature_error">Enter a value between 0.2 and 1.4</string>
     <string name="settings_ai_saved">AI settings saved</string>
