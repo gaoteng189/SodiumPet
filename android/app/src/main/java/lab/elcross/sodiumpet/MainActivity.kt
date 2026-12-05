@@ -58,7 +58,7 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
         }
         subtitle = TextView(this).apply {
-            text = "小钠 · Na"
+            text = getString(R.string.home_subtitle)
             textSize = 13f
             gravity = Gravity.CENTER
             setPadding(0, dp(6), 0, dp(24))
@@ -77,23 +77,23 @@ class MainActivity : AppCompatActivity() {
         root.addView(subtitle)
         root.addView(status)
 
-        startBtn = button("启动桌宠", primary = true) {
+        startBtn = button(getString(R.string.home_start), primary = true) {
             if (PetRuntime.running) go("panel") else go("start")
         }
         root.addView(startBtn)
 
-        stopBtn = button("停止桌宠") {
+        stopBtn = button(getString(R.string.home_stop)) {
             OverlayService.stop(this)
             status.postDelayed({ refreshStatus() }, 300)
         }
 
-        root.addView(button("投喂") { go("feed") })
-        root.addView(button("聊天") { go("chat") })
-        root.addView(button("音乐") { go("music") })
-        root.addView(button("资料库") { go("storage") })
+        root.addView(button(getString(R.string.menu_feed)) { go("feed") })
+        root.addView(button(getString(R.string.menu_chat)) { go("chat") })
+        root.addView(button(getString(R.string.menu_music)) { go("music") })
+        root.addView(button(getString(R.string.menu_library)) { go("storage") })
 
         hint = TextView(this).apply {
-            text = "拖动移动，轻点摸头，长按菜单。双指可缩放。\n若桌宠被系统清理，允许后台运行可保持在线。"
+            text = getString(R.string.home_hint)
             textSize = 11f
             gravity = Gravity.CENTER
             setPadding(0, dp(24), 0, 0)
@@ -168,12 +168,12 @@ class MainActivity : AppCompatActivity() {
                 "chat", "storage", "music" -> UiActivity.start(this, destination)
             }
         } else if (destination != null && !waitingPermission &&
-            android.os.SystemClock.elapsedRealtime() - startingAt > 15000) {
+            android.os.SystemClock.elapsedRealtime() - startingAt > PetTiming.START_TIMEOUT_MS) {
             pending = null
             refreshStatus()
-            status.text = "启动未完成，可以重新启动"
+            status.text = getString(R.string.home_restart)
         }
-        status.postDelayed(refresh, if (pending != null) 150L else 1000L)
+        status.postDelayed(refresh, if (pending != null) PetTiming.POLL_ACTIVE_MS else PetTiming.POLL_IDLE_MS)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -208,12 +208,12 @@ class MainActivity : AppCompatActivity() {
         val granted = Settings.canDrawOverlays(this)
         val running = PetRuntime.running
         status.text = when {
-            running -> "桌宠运行中"
-            pending != null && !waitingPermission -> "正在唤醒桌宠…"
-            granted -> "桌宠已停止"
-            else -> "首次启动需要允许悬浮显示"
+            running -> getString(R.string.home_status_running)
+            pending != null && !waitingPermission -> getString(R.string.home_status_starting)
+            granted -> getString(R.string.home_status_stopped)
+            else -> getString(R.string.home_status_permission)
         }
-        startBtn.text = if (running) "打开面板" else "启动桌宠"
+        startBtn.text = if (running) getString(R.string.home_open_panel) else getString(R.string.home_start)
         stopBtn.visibility = if (running) View.VISIBLE else View.GONE
     }
 
@@ -247,7 +247,7 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 42)
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), PetRequest.POST_NOTIFICATIONS)
         }
     }
 }

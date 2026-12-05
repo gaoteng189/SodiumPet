@@ -35,7 +35,7 @@ class LyricOverlayView(
         gravity = Gravity.CENTER
         isClickable = true
         isFocusable = true
-        contentDescription = "关闭歌词浮窗"
+        contentDescription = context.getString(R.string.lyric_close_desc)
         setOnClickListener { onClose() }
     }
     private val pill = GradientDrawable()

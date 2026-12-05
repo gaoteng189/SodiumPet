@@ -44,7 +44,7 @@ internal class NativeImageAvatar(context: Context) : View(context) {
 
     private fun setImage(path: String, count: Int, rate: Double, repeat: Boolean) {
         val data = requireNotNull(files).bytes(path)
-        bitmap = requireNotNull(BitmapFactory.decodeByteArray(data, 0, data.size)) { "贴图加载失败：$path" }
+        bitmap = requireNotNull(BitmapFactory.decodeByteArray(data, 0, data.size)) { context.getString(R.string.avatar_texture_failed_fmt, path) }
         frames = count.coerceIn(1, bitmap!!.width)
         fps = rate.coerceIn(0.0, 120.0)
         loop = repeat

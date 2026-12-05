@@ -20,15 +20,15 @@ class NativeSettings(private val activity: UiActivity) {
     private lateinit var page: NativePage
     private var currentSection = "graphic"
     private val game = NativeGame
-    private val sections = linkedMapOf("graphic" to "图形", "interact" to "互动", "text" to "文本",
-        "role" to "角色", "save" to "存档", "ai" to "AI", "kb" to "知识库")
+    private val sections = linkedMapOf("graphic" to activity.s(R.string.sec_graphic), "interact" to activity.s(R.string.sec_interact), "text" to activity.s(R.string.sec_text),
+        "role" to activity.s(R.string.sec_role), "save" to activity.s(R.string.sec_save), "ai" to "AI", "kb" to activity.s(R.string.sec_kb))
 
     fun show(page: NativePage, section: String = currentSection) {
         this.page = page
         currentSection = section.takeIf { it in sections } ?: "graphic"
         page.body.removeAllViews()
-        page.button("设置分类　" + sections.getValue(currentSection) + "　▾") {
-            choose("设置分类", sections.values.toList(), sections.keys.indexOf(currentSection)) {
+        page.button(activity.s(R.string.settings_pick_section) + "　" + sections.getValue(currentSection) + "　▾") {
+            choose(activity.s(R.string.settings_pick_section), sections.values.toList(), sections.keys.indexOf(currentSection)) {
                 activity.navigate("settings", sections.keys.elementAt(it))
             }
         }
@@ -41,8 +41,8 @@ class NativeSettings(private val activity: UiActivity) {
             "ai" -> ai()
             "kb" -> knowledge()
         }
-        page.button("退出桌宠") {
-            confirm("退出桌宠？", "退出") {
+        page.button(activity.s(R.string.settings_exit)) {
+            confirm(activity.s(R.string.settings_exit_confirm), activity.s(R.string.settings_exit_action)) {
                 PetRuntime.service?.quitApp()
                 activity.finish()
             }
@@ -53,16 +53,12 @@ class NativeSettings(private val activity: UiActivity) {
     private fun message(text: String) = Toast.makeText(activity, text, Toast.LENGTH_SHORT).show()
 
     private fun confirm(title: String, action: String, accepted: () -> Unit) {
-        AlertDialog.Builder(activity).setTitle(title).setNegativeButton("取消", null)
+        AlertDialog.Builder(activity).setTitle(title).setNegativeButton(activity.s(R.string.action_cancel), null)
             .setPositiveButton(action) { _, _ -> accepted() }.show()
     }
 
     private fun choose(title: String, choices: List<String>, selected: Int, accept: (Int) -> Unit) {
-        AlertDialog.Builder(activity).setTitle(title)
-            .setSingleChoiceItems(choices.toTypedArray(), selected) { dialog, index ->
-                dialog.dismiss()
-                accept(index)
-            }.setNegativeButton("取消", null).show()
+        PetChoiceMenu.show(activity, title, choices, selected, onPick = accept)
     }
 
     private fun edit(label: String, value: String = "", multiline: Boolean = false, accept: (String) -> Unit) {
@@ -78,11 +74,11 @@ class NativeSettings(private val activity: UiActivity) {
             addView(field)
         }
         val dialog = AlertDialog.Builder(activity).setTitle(label).setView(container)
-            .setNegativeButton("取消", null).setPositiveButton("保存", null).create()
+            .setNegativeButton(activity.s(R.string.action_cancel), null).setPositiveButton(activity.s(R.string.action_save), null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val next = field.text.toString().trim()
-                if (next.isEmpty()) field.error = "请输入" + label else {
+                if (next.isEmpty()) field.error = activity.s(R.string.settings_input_required_fmt, label) else {
                     accept(next)
                     dialog.dismiss()
                 }
@@ -135,24 +131,24 @@ class NativeSettings(private val activity: UiActivity) {
 
     private fun graphics() {
         val cfg = game.config
-        slider("缩放等级", cfg.optDouble("scale", 0.75), 0.5, 1.5) { update("scale", it) }
-        toggle("拖到屏幕边缘时自动吸附", cfg.optBoolean("edgeSnap", true)) { update("edgeSnap", it) }
-        val names = listOf("原版默认（深色）", "日间（浅色）")
+        slider(activity.s(R.string.settings_scale), cfg.optDouble("scale", 0.75), 0.5, 1.5) { update("scale", it) }
+        toggle(activity.s(R.string.settings_edge_snap), cfg.optBoolean("edgeSnap", true)) { update("edgeSnap", it) }
+        val names = listOf(activity.s(R.string.settings_theme_dark), activity.s(R.string.settings_theme_light))
         val index = if (cfg.optString("theme") == "day") 1 else 0
-        page.section("主题")
+        page.section(activity.s(R.string.settings_theme))
         page.button(names[index]) {
-            choose("主题", names, index) {
+            choose(activity.s(R.string.settings_theme), names, index) {
                 update("theme", if (it == 1) "day" else "night")
                 activity.recreate()
             }
         }
-        page.section("主色")
+        page.section(activity.s(R.string.settings_accent))
         val row = LinearLayout(activity)
         page.body.addView(row)
-        for ((name, hex) in listOf("黄" to "#ffd54a", "蓝" to "#6fc8ff", "粉" to "#ff8fb1", "绿" to "#8ef0b0", "紫" to "#cf9bff")) {
+        for ((name, hex) in listOf(activity.s(R.string.settings_accent_yellow) to "#ffd54a", activity.s(R.string.settings_accent_blue) to "#6fc8ff", activity.s(R.string.settings_accent_pink) to "#ff8fb1", activity.s(R.string.settings_accent_green) to "#8ef0b0", activity.s(R.string.settings_accent_purple) to "#cf9bff")) {
             val selected = cfg.optString("accent").equals(hex, ignoreCase = true)
             val target = FrameLayout(activity).apply {
-                contentDescription = "主色 · $name"
+                contentDescription = activity.s(R.string.settings_accent_desc_fmt, name)
                 isSelected = selected
                 isFocusable = true
                 setOnClickListener { update("accent", hex); activity.recreate() }
@@ -170,21 +166,21 @@ class NativeSettings(private val activity: UiActivity) {
 
     private fun interaction() {
         val cfg = game.config
-        toggle("视线跟随触点", cfg.optBoolean("eyeFollow")) { update("eyeFollow", it) }
-        toggle("随机事件（遇水等）", cfg.optBoolean("eventsEnabled", true)) { update("eventsEnabled", it) }
-        toggle("饿了自动买东西", cfg.optBoolean("autoBuy")) { update("autoBuy", it) }
-        page.section("音乐与歌词")
-        toggle("歌词浮窗", cfg.optBoolean("lyricEnabled", false)) { enabled ->
+        toggle(activity.s(R.string.settings_eye_follow), cfg.optBoolean("eyeFollow")) { update("eyeFollow", it) }
+        toggle(activity.s(R.string.settings_events), cfg.optBoolean("eventsEnabled", true)) { update("eventsEnabled", it) }
+        toggle(activity.s(R.string.settings_auto_buy), cfg.optBoolean("autoBuy")) { update("autoBuy", it) }
+        page.section(activity.s(R.string.settings_music_lyric))
+        toggle(activity.s(R.string.settings_lyric), cfg.optBoolean("lyricEnabled", false)) { enabled ->
             val service = PetRuntime.service
             if (service == null) {
                 update("lyricEnabled", enabled)
-                message("启动桌宠后生效")
+                message(activity.s(R.string.settings_lyric_after_start))
             } else update("lyricEnabled", enabled)
         }
-        page.button("歌词浮窗样式") { activity.navigate("editor", "lyric") }
-        page.button("本地音乐") { activity.navigate("music") }
-        page.section("作息")
-        for ((label, key, initial) in listOf(Triple("睡觉时间", "sleepAt", "23:30"), Triple("起床时间", "wakeAt", "07:30"))) {
+        page.button(activity.s(R.string.settings_lyric_style)) { activity.navigate("editor", "lyric") }
+        page.button(activity.s(R.string.settings_music)) { activity.navigate("music") }
+        page.section(activity.s(R.string.settings_schedule))
+        for ((label, key, initial) in listOf(Triple(activity.s(R.string.settings_sleep_at), "sleepAt", "23:30"), Triple(activity.s(R.string.settings_wake_at), "wakeAt", "07:30"))) {
             val value = cfg.optString(key, initial)
             page.button("$label　$value") {
                 TimePickerDialog(activity, { _, hour, minute ->
@@ -197,20 +193,20 @@ class NativeSettings(private val activity: UiActivity) {
     }
 
     private fun flavor() {
-        val choices = linkedMapOf("auto" to "自动（跟随角色）", "chemistry" to "化学风格", "normal" to "普通桌宠风格")
+        val choices = linkedMapOf("auto" to activity.s(R.string.settings_flavor_auto), "chemistry" to activity.s(R.string.settings_flavor_chemistry), "normal" to activity.s(R.string.settings_flavor_normal))
         val key = game.config.optString("flavorMode", "auto")
-        page.section("文本风格")
+        page.section(activity.s(R.string.settings_flavor))
         page.button(choices[key] ?: choices.getValue("auto")) {
-            choose("文本风格", choices.values.toList(), choices.keys.indexOf(key)) {
+            choose(activity.s(R.string.settings_flavor), choices.values.toList(), choices.keys.indexOf(key)) {
                 update("flavorMode", choices.keys.elementAt(it))
                 show(page)
             }
         }
-        page.text("文本风格会改变状态名称和聊天人设。")
+        page.text(activity.s(R.string.settings_flavor_hint))
     }
 
     private fun skins(): Map<String, String> {
-        val skins = linkedMapOf("xiaona" to "小钠（内置）")
+        val skins = linkedMapOf("xiaona" to activity.s(R.string.settings_builtin_persona))
         for (dir in File(game.home, "skins").listFiles().orEmpty().sortedBy { it.name }) {
             val manifest = File(dir, "skin.json")
             if (!dir.isDirectory || dir.name == "xiaona" || !manifest.isFile) continue
@@ -222,18 +218,18 @@ class NativeSettings(private val activity: UiActivity) {
     private fun roles() {
         for ((id, name) in skins()) {
             val active = id == game.config.optString("currentSkin", "xiaona")
-            page.section(name + if (active) " · 当前角色" else "")
-            if (!active) page.button("切换为$name") { update("currentSkin", id); show(page) }
-            if (id != "xiaona") page.button("重命名") {
-                edit("角色名", name) { next ->
+            page.section(name + if (active) activity.s(R.string.settings_current_role) else "")
+            if (!active) page.button(activity.s(R.string.settings_switch_to_fmt, name)) { update("currentSkin", id); show(page) }
+            if (id != "xiaona") page.button(activity.s(R.string.action_rename)) {
+                edit(activity.s(R.string.settings_role_name), name) { next ->
                     val manifest = File(game.home, "skins/$id/skin.json")
                     runCatching { manifest.writeText(JSONObject(manifest.readText()).put("name", next).toString(2)) }
-                        .onFailure { message("角色重命名失败") }
+                        .onFailure { message(activity.s(R.string.settings_role_rename_failed)) }
                     show(page)
                 }
             }
         }
-        page.button("导入 Live2D 压缩包") { activity.pick("skin") }
+        page.button(activity.s(R.string.settings_import_skin)) { activity.pick("skin") }
     }
 
     private fun profiles() {
@@ -241,43 +237,43 @@ class NativeSettings(private val activity: UiActivity) {
             val id = record.getString("id")
             val name = record.optString("name", id)
             val active = id == game.activeProfile
-            page.button(name + if (active) "　·　当前存档" else "") {
-                val actions = if (active) listOf("重命名") else listOf("切换", "重命名", "删除")
-                AlertDialog.Builder(activity).setTitle(name).setItems(actions.toTypedArray()) { _, i ->
+            page.button(name + if (active) activity.s(R.string.settings_current_profile) else "") {
+                val actions = if (active) listOf(activity.s(R.string.action_rename)) else listOf(activity.s(R.string.settings_switch), activity.s(R.string.action_rename), activity.s(R.string.action_delete))
+                PetChoiceMenu.show(activity, name, actions) { i ->
                     when (actions[i]) {
-                        "切换" -> { game.switchProfile(id); activity.recreate() }
-                        "重命名" -> edit("存档名", name) { game.renameProfile(id, it); show(page) }
-                        "删除" -> confirm("永久删除存档「$name」？", "删除") { game.deleteProfile(id); show(page) }
+                        activity.s(R.string.settings_switch) -> { game.switchProfile(id); activity.recreate() }
+                        activity.s(R.string.action_rename) -> edit(activity.s(R.string.settings_profile_name), name) { game.renameProfile(id, it); show(page) }
+                        activity.s(R.string.action_delete) -> confirm(activity.s(R.string.settings_delete_profile_fmt, name), activity.s(R.string.action_delete)) { game.deleteProfile(id); show(page) }
                     }
-                }.show()
+                }
             }
         }
-        page.button("新建存档") {
+        page.button(activity.s(R.string.settings_new_profile)) {
             val skins = skins()
-            fun create(id: String) = edit("新存档名") { game.createProfile(it, id); show(page) }
-            if (skins.size == 1) create(skins.keys.first()) else choose("新存档的角色", skins.values.toList(), -1) {
+            fun create(id: String) = edit(activity.s(R.string.settings_new_profile_name)) { game.createProfile(it, id); show(page) }
+            if (skins.size == 1) create(skins.keys.first()) else choose(activity.s(R.string.settings_new_profile_role), skins.values.toList(), -1) {
                 create(skins.keys.elementAt(it))
             }
         }
-        page.section("主人生日")
+        page.section(activity.s(R.string.settings_birthday))
         val birthday = game.state.optString("birthday")
-        page.button(birthday.ifEmpty { "设置生日" }) {
+        page.button(birthday.ifEmpty { activity.s(R.string.settings_set_birthday) }) {
             DatePickerDialog(activity, { _, _, month, day ->
                 message(game.action("birthday:set", String.format(Locale.ROOT, "%02d-%02d", month + 1, day)))
                 show(page)
             }, 2000, (birthday.substringBefore('-').toIntOrNull() ?: 1) - 1, birthday.substringAfter('-').toIntOrNull() ?: 1).show()
         }
-        page.text("生日每 30 天可修改一次。")
-        page.section("扩展")
-        page.button("MOD 管理") { activity.navigate("mods") }
-        page.text("MOD 可以新增或覆盖物品与活动，停用后立即失效。")
+        page.text(activity.s(R.string.settings_birthday_hint))
+        page.section(activity.s(R.string.settings_extensions))
+        page.button(activity.s(R.string.settings_mods)) { activity.navigate("mods") }
+        page.text(activity.s(R.string.settings_mods_hint))
     }
 
     private fun ai() {
         val key = game.profileKey("llm")
         val cfg = (game.read(key) as? JSONObject)?.let { JSONObject(it.toString()) } ?: JSONObject()
         val personas = cfg.optJSONArray("personas") ?: JSONArray().put(JSONObject().put("id", "xiaona")
-            .put("name", "小钠（内置）").put("builtin", true).put("prompt", ""))
+            .put("name", activity.s(R.string.settings_builtin_persona)).put("builtin", true).put("prompt", ""))
         val cards = personas.rows()
         val card = cards.find { it.optString("id") == cfg.optString("activePersona") } ?: cards.firstOrNull()
         fun storeCards(next: JSONArray, active: String) {
@@ -285,46 +281,46 @@ class NativeSettings(private val activity: UiActivity) {
             game.write(key, latest.put("personas", next).put("activePersona", active))
             show(page)
         }
-        page.section("人设卡")
+        page.section(activity.s(R.string.settings_persona_cards))
         if (card != null) {
             page.button(card.optString("name")) {
-                choose("当前人设", cards.map { it.optString("name") }, cards.indexOf(card)) {
+                choose(activity.s(R.string.settings_current_persona), cards.map { it.optString("name") }, cards.indexOf(card)) {
                     storeCards(personas, cards[it].getString("id"))
                 }
             }
             if (!card.optBoolean("builtin") && card.optString("id") != "xiaona") {
-                page.button("编辑人设内容") {
-                    edit("人设内容", card.optString("prompt"), multiline = true) {
+                page.button(activity.s(R.string.settings_edit_persona_content)) {
+                    edit(activity.s(R.string.settings_persona_content), card.optString("prompt"), multiline = true) {
                         card.put("prompt", it); storeCards(personas, card.getString("id"))
                     }
                 }
-                page.button("重命名人设") {
-                    edit("人设名称", card.optString("name")) {
+                page.button(activity.s(R.string.settings_rename_persona)) {
+                    edit(activity.s(R.string.settings_persona_name), card.optString("name")) {
                         card.put("name", it); storeCards(personas, card.getString("id"))
                     }
                 }
-                if (cards.size > 1) page.button("删除人设") {
-                    confirm("删除这张人设卡？", "删除") {
+                if (cards.size > 1) page.button(activity.s(R.string.settings_delete_persona)) {
+                    confirm(activity.s(R.string.settings_delete_persona_confirm), activity.s(R.string.action_delete)) {
                         personas.remove(cards.indexOf(card))
                         storeCards(personas, personas.getJSONObject(0).getString("id"))
                     }
                 }
             }
         }
-        page.button("新建人设") {
-            edit("人设名称") { name ->
-                edit("人设内容", multiline = true) { prompt ->
+        page.button(activity.s(R.string.settings_new_persona)) {
+            edit(activity.s(R.string.settings_persona_name)) { name ->
+                edit(activity.s(R.string.settings_persona_content), multiline = true) { prompt ->
                     val id = UUID.randomUUID().toString()
                     storeCards(personas.put(JSONObject().put("id", id).put("name", name).put("prompt", prompt)), id)
                 }
             }
         }
-        page.section("AI 对话")
-        toggle("启用 AI 对话", cfg.optBoolean("enabled", true)) {
+        page.section(activity.s(R.string.settings_ai))
+        toggle(activity.s(R.string.settings_ai_enabled), cfg.optBoolean("enabled", true)) {
             cfg.put("enabled", it)
             game.write(key, cfg)
         }
-        page.button("配置接口与称呼") { editAi(cfg, key) }
+        page.button(activity.s(R.string.settings_ai_config)) { editAi(cfg, key) }
     }
 
     private fun editAi(cfg: JSONObject, key: String) {
@@ -342,21 +338,21 @@ class NativeSettings(private val activity: UiActivity) {
                 body.addView(this)
             }
         }
-        val name = field("怎么称呼你", cfg.optString("userName"), InputType.TYPE_CLASS_TEXT)
-        val url = field("接口地址", cfg.optString("baseUrl", "https://api.deepseek.com"),
+        val name = field(activity.s(R.string.settings_ai_user_name), cfg.optString("userName"), InputType.TYPE_CLASS_TEXT)
+        val url = field(activity.s(R.string.settings_ai_base_url), cfg.optString("baseUrl", "https://api.deepseek.com"),
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
-        val model = field("模型", cfg.optString("model", "deepseek-chat"), InputType.TYPE_CLASS_TEXT)
-        val secret = field("API 密钥", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-        if (cfg.optString("apiKey").isNotEmpty()) secret.hint = "已保存 · 留空沿用"
-        val temperature = field("温度（0.2–1.4）", cfg.optDouble("temperature", 0.9).toString(),
+        val model = field(activity.s(R.string.settings_ai_model), cfg.optString("model", "deepseek-chat"), InputType.TYPE_CLASS_TEXT)
+        val secret = field(activity.s(R.string.settings_ai_key), "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        if (cfg.optString("apiKey").isNotEmpty()) secret.hint = activity.s(R.string.settings_ai_key_saved)
+        val temperature = field(activity.s(R.string.settings_ai_temperature), cfg.optDouble("temperature", 0.9).toString(),
             InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
-        val dialog = AlertDialog.Builder(activity).setTitle("AI 对话设置").setView(ScrollView(activity).apply { addView(body) })
-            .setNegativeButton("取消", null).setPositiveButton("保存", null).create()
+        val dialog = AlertDialog.Builder(activity).setTitle(activity.s(R.string.settings_ai_dialog)).setView(ScrollView(activity).apply { addView(body) })
+            .setNegativeButton(activity.s(R.string.action_cancel), null).setPositiveButton(activity.s(R.string.action_save), null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val temp = temperature.text.toString().toDoubleOrNull()
                 if (temp == null || temp !in 0.2..1.4) {
-                    temperature.error = "请输入 0.2 至 1.4 的数值"
+                    temperature.error = activity.s(R.string.settings_ai_temperature_error)
                     return@setOnClickListener
                 }
                 cfg.put("userName", name.text.toString().trim()).put("baseUrl", url.text.toString().trim())
@@ -364,7 +360,7 @@ class NativeSettings(private val activity: UiActivity) {
                 if (secret.text.isNotEmpty()) cfg.put("apiKey", secret.text.toString().trim())
                 game.write(key, cfg)
                 dialog.dismiss()
-                message("AI 设置已保存")
+                message(activity.s(R.string.settings_ai_saved))
             }
         }
         dialog.show()
@@ -372,11 +368,11 @@ class NativeSettings(private val activity: UiActivity) {
 
     private fun knowledge() {
         val entries = File(game.home, "kb").listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name }
-        if (entries.isEmpty()) page.text("在资料库中导入 .md 或 .txt 文件，再选择「存知识库」。")
+        if (entries.isEmpty()) page.text(activity.s(R.string.settings_kb_empty))
         for (file in entries) {
             page.button(file.name) {
-                confirm("从知识库删除「${file.name}」？", "删除") {
-                    if (!file.delete()) message("删除失败")
+                confirm(activity.s(R.string.settings_kb_delete_fmt, file.name), activity.s(R.string.action_delete)) {
+                    if (!file.delete()) message(activity.s(R.string.settings_delete_failed))
                     show(page)
                 }
             }

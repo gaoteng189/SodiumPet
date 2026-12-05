@@ -37,28 +37,28 @@ class NativeLibrary(private val activity: UiActivity) {
         val uri = FileProvider.getUriForFile(activity, activity.packageName + ".files", file)
         val type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "application/octet-stream"
         val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri,type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        runCatching { activity.startActivity(intent) }.onFailure { activity.toast("没有可以打开这种文件的应用") }
+        runCatching { activity.startActivity(intent) }.onFailure { activity.toast(activity.s(R.string.lib_open_failed)) }
     }
     private fun delete(kind: String, entry: JSONObject, target: File?) {
-        AlertDialog.Builder(activity).setMessage("删除这项资料？").setNegativeButton("取消",null)
-            .setPositiveButton("删除") { _,_ ->
-                if (target != null && !target.delete()) activity.toast("删除失败")
+        AlertDialog.Builder(activity).setMessage(activity.s(R.string.lib_delete_confirm)).setNegativeButton(activity.s(R.string.action_cancel),null)
+            .setPositiveButton(activity.s(R.string.action_delete)) { _,_ ->
+                if (target != null && !target.delete()) activity.toast(activity.s(R.string.mods_delete_failed))
                 else save(kind,list(kind).filterNot { it.toString() == entry.toString() })
             }.show()
     }
     private fun photos() {
-        page.button("为桌宠拍照") {
+        page.button(activity.s(R.string.lib_take_photo)) {
             val service = PetRuntime.service
-            if (service == null) activity.toast("请先启动桌宠") else service.capturePhoto { name ->
-                if (name == null) activity.toast("未能拍到角色，请稍后重试")
+            if (service == null) activity.toast(activity.s(R.string.hint_start_pet_first)) else service.capturePhoto { name ->
+                if (name == null) activity.toast(activity.s(R.string.lib_capture_failed))
                 else save("photos", listOf(JSONObject().put("id",name).put("file",name).put("at",System.currentTimeMillis())
                     .put("category","默认").put("favorite",false)) + list("photos"))
             }
         }
-        page.button("导入照片") { activity.pick("photos") }
-        page.button(if (favorites) "显示全部" else "只看收藏") { favorites = !favorites; activity.refresh() }
+        page.button(activity.s(R.string.lib_import_photo)) { activity.pick("photos") }
+        page.button(if (favorites) activity.s(R.string.lib_show_all) else activity.s(R.string.lib_only_favorites)) { favorites = !favorites; activity.refresh() }
         val entries = list("photos").filter { !favorites || it.optBoolean("favorite") }
-        if (entries.isEmpty()) page.text(if (favorites) "还没有收藏的照片" else "图库里还没有照片")
+        if (entries.isEmpty()) page.text(if (favorites) activity.s(R.string.lib_no_favorite_photos) else activity.s(R.string.lib_no_photos))
         for (entry in entries) {
             val name = entry.optString("file")
             val image = file("photos",name) ?: continue
@@ -76,46 +76,62 @@ class NativeLibrary(private val activity: UiActivity) {
                 setOnClickListener { open(image) }
             }
             page.body.addView(view,LinearLayout.LayoutParams(-1,page.dp(128)))
-            page.button(entry.optString("category","默认") + if (entry.optBoolean("favorite")) "  ★" else "  ·  管理照片") {
-                val options = arrayOf("打开",if (entry.optBoolean("favorite")) "取消收藏" else "收藏","修改分类","删除")
-                AlertDialog.Builder(activity).setItems(options) { _, i -> when(i) {
-                    0 -> open(image)
-                    1 -> { entry.put("favorite",!entry.optBoolean("favorite")); save("photos",list("photos")) }
-                    2 -> { val input = EditText(activity).apply { setText(entry.optString("category","默认")) }
-                        AlertDialog.Builder(activity).setTitle("分类").setView(input).setPositiveButton("保存") { _,_ ->
-                            entry.put("category",input.text.toString().ifBlank { "默认" }); save("photos",list("photos"))
-                        }.setNegativeButton("取消",null).show() }
-                    3 -> delete("photos",entry,image)
-                } }.show()
+            page.button(entry.optString("category","默认") + if (entry.optBoolean("favorite")) "  ★" else "  ·  " + activity.s(R.string.lib_manage_photos)) {
+                val options = listOf(
+                    activity.s(R.string.action_open),
+                    activity.s(if (entry.optBoolean("favorite")) R.string.lib_unfavorite else R.string.lib_favorite),
+                    activity.s(R.string.lib_edit_category),
+                    activity.s(R.string.action_delete)
+                )
+                PetChoiceMenu.show(activity, entry.optString("original", name), options) { index ->
+                    when (index) {
+                        0 -> open(image)
+                        1 -> {
+                            entry.put("favorite", !entry.optBoolean("favorite"))
+                            save("photos", list("photos"))
+                        }
+                        2 -> {
+                            val input = EditText(activity).apply { setText(entry.optString("category", "默认")) }
+                            AlertDialog.Builder(activity).setTitle(activity.s(R.string.lib_category)).setView(input)
+                                .setPositiveButton(activity.s(R.string.action_save)) { _, _ ->
+                                    entry.put("category", input.text.toString().ifBlank { "默认" })
+                                    save("photos", list("photos"))
+                                }.setNegativeButton(activity.s(R.string.action_cancel), null).show()
+                        }
+                        3 -> delete("photos", entry, image)
+                    }
+                }
             }
         }
     }
     private fun files() {
-        page.button("导入文件") { activity.pick("files") }
-        page.button("打开图库") { activity.navigate("photos") }
-        page.button("音乐") { activity.navigate("music") }
-        page.button("编辑资料") { activity.navigate("editor") }
+        page.button(activity.s(R.string.lib_import_file)) { activity.pick("files") }
+        page.button(activity.s(R.string.lib_open_gallery)) { activity.navigate("photos") }
+        page.button(activity.s(R.string.lib_music)) { activity.navigate("music") }
+        page.button(activity.s(R.string.lib_edit_data)) { activity.navigate("editor") }
         val entries = list("files")
-        if (entries.isEmpty()) page.text("尚未导入文件")
+        if (entries.isEmpty()) page.text(activity.s(R.string.lib_no_files))
         for (entry in entries) {
             val target = file("files",entry.optString("name")) ?: continue
             page.button(entry.optString("original",target.name)) {
-                val options = mutableListOf("打开")
-                if (target.extension.lowercase() in setOf("txt","md")) options.add("存知识库")
-                options.add("删除")
-                AlertDialog.Builder(activity).setItems(options.toTypedArray()) { _,i -> when(options[i]) {
-                    "打开" -> open(target)
-                    "存知识库" -> {
-                        val dir = File(NativeGame.home,"kb").apply { mkdirs() }
-                        runCatching { target.copyTo(File(dir,target.name),overwrite = true) }
-                            .onSuccess { activity.toast("已加入知识库") }.onFailure { activity.toast("保存失败") }
+                val options = mutableListOf(activity.s(R.string.action_open))
+                if (target.extension.lowercase() in setOf("txt","md")) options.add(activity.s(R.string.lib_save_to_kb))
+                options.add(activity.s(R.string.action_delete))
+                PetChoiceMenu.show(activity, entry.optString("original", target.name), options) { index ->
+                    when (options[index]) {
+                        activity.s(R.string.action_open) -> open(target)
+                        activity.s(R.string.lib_save_to_kb) -> {
+                            val dir = File(NativeGame.home,"kb").apply { mkdirs() }
+                            runCatching { target.copyTo(File(dir,target.name),overwrite = true) }
+                                .onSuccess { activity.toast(activity.s(R.string.lib_added_kb)) }.onFailure { activity.toast(activity.s(R.string.lib_save_failed)) }
+                        }
+                        activity.s(R.string.action_delete) -> delete("files", entry, target)
                     }
-                    "删除" -> delete("files",entry,target)
-                } }.show()
+                }
             }
         }
         val workspace = File(NativeGame.home,"workspace").listFiles()?.filter { it.isFile }.orEmpty()
-        if (workspace.isNotEmpty()) page.section("工作区")
+        if (workspace.isNotEmpty()) page.section(activity.s(R.string.lib_workspace))
         for (target in workspace) page.button(target.name) { open(target) }
     }
 }

@@ -26,7 +26,7 @@ class NativeEditor(private val activity: UiActivity) {
     private lateinit var page: NativePage
     private var section = "items"
 
-    private val sections = linkedMapOf("items" to "物品", "jobs" to "活动", "lyric" to "歌词浮窗", "json" to "高级 JSON")
+    private val sections = linkedMapOf("items" to activity.s(R.string.editor_sec_items), "jobs" to activity.s(R.string.editor_sec_jobs), "lyric" to activity.s(R.string.editor_sec_lyric), "json" to activity.s(R.string.editor_sec_json))
 
     private data class Field(
         val key: String,
@@ -41,12 +41,11 @@ class NativeEditor(private val activity: UiActivity) {
         this.page = page
         if (argument.isNotBlank() && argument in sections) section = argument
         page.body.removeAllViews()
-        page.button("编辑分类　" + sections.getValue(section) + "　▾") {
-            AlertDialog.Builder(activity).setTitle("编辑分类")
-                .setSingleChoiceItems(sections.values.toTypedArray(), sections.keys.indexOf(section)) { dialog, index ->
-                    dialog.dismiss()
-                    activity.navigate("editor", sections.keys.elementAt(index))
-                }.setNegativeButton("取消", null).show()
+        page.button(activity.s(R.string.editor_pick_section) + "　" + sections.getValue(section) + "　▾") {
+            PetChoiceMenu.show(activity, activity.s(R.string.editor_pick_section), sections.values.toList(),
+                selected = sections.keys.indexOf(section)) { index ->
+                activity.navigate("editor", sections.keys.elementAt(index))
+            }
         }
         when (section) {
             "jobs" -> jobs()
@@ -59,35 +58,25 @@ class NativeEditor(private val activity: UiActivity) {
     // ------------------------------------------------------------ 物品 / 活动
 
     private fun items() {
-        page.section("物品 · ${NativeGame.items.size}")
-        page.text("修改会写入 catalog.json，MOD 提供的条目以 MOD 为准。")
-        page.button("新建物品") {
+        page.section(activity.s(R.string.editor_items_fmt, NativeGame.items.size))
+        page.text(activity.s(R.string.editor_catalog_hint))
+        page.button(activity.s(R.string.editor_new_item)) {
             val item = JSONObject()
                 .put("id", "custom-" + System.currentTimeMillis())
-                .put("name", "新物品")
-                .put("nameNormal", "新物品")
+                .put("name", activity.s(R.string.editor_new_item_name))
+                .put("nameNormal", activity.s(R.string.editor_new_item_name))
                 .put("category", "meal")
                 .put("price", 10)
                 .put("icon", "🧪")
                 .put("desc", "")
                 .put("effects", JSONObject())
             upsert("items", item)
-            activity.toast("已创建，点开条目编辑")
+            activity.toast(activity.s(R.string.editor_created))
             activity.refresh()
         }
         for (item in NativeGame.items) {
             page.button(item.optString("icon") + "  " + NativeGame.itemName(item) + "　◆ " + item.optInt("price")) {
-                AlertDialog.Builder(activity).setTitle(NativeGame.itemName(item))
-                    .setItems(arrayOf("编辑", "删除")) { _, index ->
-                        if (index == 0) editItem(item) else {
-                            AlertDialog.Builder(activity).setMessage("删除「${NativeGame.itemName(item)}」？")
-                                .setNegativeButton("取消", null)
-                                .setPositiveButton("删除") { _, _ ->
-                                    removeEntry("items", item.optString("id"))
-                                    activity.refresh()
-                                }.show()
-                        }
-                    }.show()
+                editActions(NativeGame.itemName(item), "items", item) { editItem(item) }
             }
         }
     }
@@ -96,17 +85,17 @@ class NativeEditor(private val activity: UiActivity) {
         val item = JSONObject(original.toString())
         val effects = item.optJSONObject("effects") ?: JSONObject()
         val fields = listOf(
-            Field("name", "名称", item.optString("name")),
-            Field("nameNormal", "普通风格名称", item.optString("nameNormal")),
-            Field("icon", "图标", item.optString("icon")),
-            Field("category", "分类", item.optString("category", "meal"), choices = categories()),
-            Field("price", "价格", item.optInt("price", 10).toString(), numeric = true),
-            Field("desc", "描述", item.optString("desc"), multiline = true),
-            Field("descNormal", "普通风格描述", item.optString("descNormal"), multiline = true)
+            Field("name", activity.s(R.string.editor_field_name), item.optString("name")),
+            Field("nameNormal", activity.s(R.string.editor_field_name_normal), item.optString("nameNormal")),
+            Field("icon", activity.s(R.string.editor_field_icon), item.optString("icon")),
+            Field("category", activity.s(R.string.editor_field_category), item.optString("category", "meal"), choices = categories()),
+            Field("price", activity.s(R.string.editor_field_price), item.optInt("price", 10).toString(), numeric = true),
+            Field("desc", activity.s(R.string.editor_field_desc), item.optString("desc"), multiline = true),
+            Field("descNormal", activity.s(R.string.editor_field_desc_normal), item.optString("descNormal"), multiline = true)
         ) + effectKeys.map { key ->
             Field("effects:$key", NativeGame.statLabel(key), effects.optInt(key, 0).toString(), numeric = true)
         }
-        form("编辑物品", fields) { values ->
+        form(activity.s(R.string.editor_title_edit_item), fields) { values ->
             for (key in listOf("name", "nameNormal", "icon", "category", "desc", "descNormal")) {
                 values[key]?.let { item.put(key, it) }
             }
@@ -117,19 +106,19 @@ class NativeEditor(private val activity: UiActivity) {
             }
             item.put("effects", next)
             upsert("items", item)
-            activity.toast("已保存")
+            activity.toast(activity.s(R.string.editor_saved))
             activity.refresh()
         }
     }
 
     private fun jobs() {
-        page.section("活动 · ${NativeGame.jobs.size}")
-        page.text("修改会写入 catalog.json，MOD 提供的条目以 MOD 为准。")
-        page.button("新建活动") {
+        page.section(activity.s(R.string.editor_jobs_fmt, NativeGame.jobs.size))
+        page.text(activity.s(R.string.editor_catalog_hint))
+        page.button(activity.s(R.string.editor_new_job)) {
             val job = JSONObject()
                 .put("id", "custom-job-" + System.currentTimeMillis())
-                .put("name", "新活动")
-                .put("nameNormal", "新活动")
+                .put("name", activity.s(R.string.editor_new_job_name))
+                .put("nameNormal", activity.s(R.string.editor_new_job_name))
                 .put("kind", "work")
                 .put("minutes", 10)
                 .put("coin", 20)
@@ -138,24 +127,28 @@ class NativeEditor(private val activity: UiActivity) {
                 .put("icon", "🧪")
                 .put("desc", "")
             upsert("jobs", job)
-            activity.toast("已创建，点开条目编辑")
+            activity.toast(activity.s(R.string.editor_created))
             activity.refresh()
         }
         for (job in NativeGame.jobs) {
-            val kind = mapOf("work" to "工作", "study" to "学习", "play" to "玩耍")[job.optString("kind")]
+            val kind = mapOf("work" to activity.s(R.string.page_job_work), "study" to activity.s(R.string.page_job_study), "play" to activity.s(R.string.page_job_play))[job.optString("kind")]
                 ?: job.optString("kind")
             page.button(job.optString("icon").ifEmpty { "·" } + "  " + job.optString("name") + "　$kind · " +
-                job.optInt("minutes") + " 分钟") {
-                AlertDialog.Builder(activity).setTitle(job.optString("name"))
-                    .setItems(arrayOf("编辑", "删除")) { _, index ->
-                        if (index == 0) editJob(job) else {
-                            AlertDialog.Builder(activity).setMessage("删除「${job.optString("name")}」？")
-                                .setNegativeButton("取消", null)
-                                .setPositiveButton("删除") { _, _ ->
-                                    removeEntry("jobs", job.optString("id"))
-                                    activity.refresh()
-                                }.show()
-                        }
+                activity.s(R.string.page_minutes_fmt, job.optInt("minutes"))) {
+                editActions(job.optString("name"), "jobs", job) { editJob(job) }
+            }
+        }
+    }
+
+    private fun editActions(title: String, kind: String, entry: JSONObject, edit: () -> Unit) {
+        val actions = listOf(activity.s(R.string.action_edit), activity.s(R.string.action_delete))
+        PetChoiceMenu.show(activity, title, actions) { index ->
+            if (index == 0) edit() else {
+                AlertDialog.Builder(activity).setMessage(activity.s(R.string.editor_delete_confirm_fmt, title))
+                    .setNegativeButton(activity.s(R.string.action_cancel), null)
+                    .setPositiveButton(activity.s(R.string.action_delete)) { _, _ ->
+                        removeEntry(kind, entry.optString("id"))
+                        activity.refresh()
                     }.show()
             }
         }
@@ -163,23 +156,23 @@ class NativeEditor(private val activity: UiActivity) {
 
     private fun editJob(original: JSONObject) {
         val job = JSONObject(original.toString())
-        val kinds = linkedMapOf("work" to "工作", "study" to "学习", "play" to "玩耍")
+        val kinds = linkedMapOf("work" to activity.s(R.string.page_job_work), "study" to activity.s(R.string.page_job_study), "play" to activity.s(R.string.page_job_play))
         val fields = listOf(
-            Field("name", "名称", job.optString("name")),
-            Field("nameNormal", "普通风格名称", job.optString("nameNormal")),
-            Field("icon", "图标", job.optString("icon")),
-            Field("kind", "类型", job.optString("kind", "work"), choices = kinds),
-            Field("minutes", "时长（分钟）", job.optInt("minutes", 10).toString(), numeric = true),
-            Field("coin", "金币", job.optInt("coin", 20).toString(), numeric = true),
-            Field("exp", "经验", job.optInt("exp", 8).toString(), numeric = true),
-            Field("electron", "电子消耗", job.optInt("electron", 0).toString(), numeric = true),
-            Field("satiety", "饱食消耗", job.optInt("satiety", 0).toString(), numeric = true),
-            Field("mood", "心情加成", job.optInt("mood", 0).toString(), numeric = true),
-            Field("level", "解锁等级", job.optInt("level", 1).toString(), numeric = true),
-            Field("desc", "描述", job.optString("desc"), multiline = true),
-            Field("descNormal", "普通风格描述", job.optString("descNormal"), multiline = true)
+            Field("name", activity.s(R.string.editor_field_name), job.optString("name")),
+            Field("nameNormal", activity.s(R.string.editor_field_name_normal), job.optString("nameNormal")),
+            Field("icon", activity.s(R.string.editor_field_icon), job.optString("icon")),
+            Field("kind", activity.s(R.string.editor_field_kind), job.optString("kind", "work"), choices = kinds),
+            Field("minutes", activity.s(R.string.editor_field_minutes), job.optInt("minutes", 10).toString(), numeric = true),
+            Field("coin", activity.s(R.string.editor_field_coin), job.optInt("coin", 20).toString(), numeric = true),
+            Field("exp", activity.s(R.string.editor_field_exp), job.optInt("exp", 8).toString(), numeric = true),
+            Field("electron", activity.s(R.string.editor_field_electron), job.optInt("electron", 0).toString(), numeric = true),
+            Field("satiety", activity.s(R.string.editor_field_satiety), job.optInt("satiety", 0).toString(), numeric = true),
+            Field("mood", activity.s(R.string.editor_field_mood), job.optInt("mood", 0).toString(), numeric = true),
+            Field("level", activity.s(R.string.editor_field_level), job.optInt("level", 1).toString(), numeric = true),
+            Field("desc", activity.s(R.string.editor_field_desc), job.optString("desc"), multiline = true),
+            Field("descNormal", activity.s(R.string.editor_field_desc_normal), job.optString("descNormal"), multiline = true)
         )
-        form("编辑活动", fields) { values ->
+        form(activity.s(R.string.editor_title_edit_job), fields) { values ->
             for (key in listOf("name", "nameNormal", "icon", "kind", "desc", "descNormal")) {
                 values[key]?.let { job.put(key, it) }
             }
@@ -187,7 +180,7 @@ class NativeEditor(private val activity: UiActivity) {
                 job.put(key, values[key]?.toIntOrNull() ?: job.optInt(key))
             }
             upsert("jobs", job)
-            activity.toast("已保存")
+            activity.toast(activity.s(R.string.editor_saved))
             activity.refresh()
         }
     }
@@ -200,7 +193,7 @@ class NativeEditor(private val activity: UiActivity) {
         labels?.optJSONObject(if (NativeGame.normal) "normal" else "chemistry")?.let { map ->
             for (key in map.keys()) result[key] = NativeGame.categoryLabel(key)
         }
-        if (result.isEmpty()) result["meal"] = "食物"
+        if (result.isEmpty()) result["meal"] = activity.s(R.string.editor_meal)
         return result
     }
 
@@ -208,15 +201,15 @@ class NativeEditor(private val activity: UiActivity) {
 
     private fun lyric() {
         val cfg = NativeGame.config
-        page.section("歌词浮窗")
+        page.section(activity.s(R.string.editor_sec_lyric))
         val enabled = cfg.optBoolean("lyricEnabled", false)
-        page.button("歌词浮窗 · " + if (enabled) "已开启" else "已关闭") {
+        page.button(activity.s(R.string.music_lyric_fmt, activity.s(if (enabled) R.string.state_opened else R.string.state_closed))) {
             val service = PetRuntime.service
-            if (service == null) activity.toast("请先启动桌宠") else service.toggleLyric()
+            if (service == null) activity.toast(activity.s(R.string.hint_start_pet_first)) else service.toggleLyric()
             activity.refresh()
         }
         val preview = TextView(activity).apply {
-            text = "♪ 这是歌词浮窗的预览效果"
+            text = activity.s(R.string.editor_lyric_preview)
             gravity = Gravity.CENTER
             maxLines = 1
             setPadding(page.dp(12), page.dp(12), page.dp(12), page.dp(12))
@@ -224,29 +217,29 @@ class NativeEditor(private val activity: UiActivity) {
         page.body.addView(preview, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = page.dp(10) })
         fun repaint() = paintLyricPreview(preview, NativeGame.config)
         repaint()
-        page.text("底色")
+        page.text(activity.s(R.string.editor_lyric_bg))
         colorRow("lyricBg", cfg.optString("lyricBg"), listOf(
             "rgba(16,20,30,0.55)", "rgba(0,0,0,0.7)", "rgba(255,255,255,0.72)", "rgba(0,0,0,0)"
         )) { repaint() }
-        page.text("文字颜色")
+        page.text(activity.s(R.string.editor_lyric_color))
         colorRow("lyricColor", cfg.optString("lyricColor"), listOf(
             "#ffffff", "#000000", "#ffd54a", "#6fc8ff", "#ff8fb1", "#8ef0b0"
         )) { repaint() }
-        page.text("描边颜色")
+        page.text(activity.s(R.string.editor_lyric_outline))
         colorRow("lyricOutline", cfg.optString("lyricOutline"), listOf(
             "#000000", "#ffffff", "rgba(0,0,0,0)"
         )) { repaint() }
-        val sizeLabel = page.text("字号　" + cfg.optDouble("lyricSize", 20.0).roundToInt())
+        val sizeLabel = page.text(activity.s(R.string.editor_lyric_size_fmt, cfg.optDouble("lyricSize", 20.0).roundToInt()))
         page.body.addView(SeekBar(activity).apply {
             max = 200
             progress = ((cfg.optDouble("lyricSize", 20.0) - 12) * 10).roundToInt().coerceIn(0, 200)
             progressTintList = ColorStateList.valueOf(page.colors.accent)
             thumbTintList = ColorStateList.valueOf(page.colors.accent)
-            contentDescription = "歌词字号"
+            contentDescription = activity.s(R.string.editor_lyric_size_desc)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
                     if (!fromUser) return
-                    sizeLabel.text = "字号　" + (12 + value / 10.0).roundToInt()
+                    sizeLabel.text = activity.s(R.string.editor_lyric_size_fmt, (12 + value / 10.0).roundToInt())
                     preview.textSize = (12 + value / 10f).coerceIn(12f, 32f)
                 }
 
@@ -257,12 +250,12 @@ class NativeEditor(private val activity: UiActivity) {
                 }
             })
         })
-        page.button("自定义颜色…") {
-            editAnyColor(listOf("底色" to "lyricBg", "文字颜色" to "lyricColor", "描边颜色" to "lyricOutline")) { repaint() }
+        page.button(activity.s(R.string.editor_custom_color)) {
+            editAnyColor(listOf(activity.s(R.string.editor_lyric_bg) to "lyricBg", activity.s(R.string.editor_lyric_color) to "lyricColor", activity.s(R.string.editor_lyric_outline) to "lyricOutline")) { repaint() }
         }
-        page.text("浮窗可拖动、点击暂停/继续、点 ✕ 关闭。也可以在长按菜单或音乐页开关。")
-        page.button("打开音乐") { activity.navigate("music") }
-        page.button("MOD 管理") { activity.navigate("mods") }
+        page.text(activity.s(R.string.editor_lyric_hint))
+        page.button(activity.s(R.string.editor_open_music)) { activity.navigate("music") }
+        page.button(activity.s(R.string.nav_mods)) { activity.navigate("mods") }
     }
 
     private fun paintLyricPreview(view: TextView, cfg: JSONObject) {
@@ -297,7 +290,7 @@ class NativeEditor(private val activity: UiActivity) {
                 }
             }
             val cell = FrameLayout(activity).apply {
-                contentDescription = if (Color.alpha(color) == 0) "透明" else preset
+                contentDescription = if (Color.alpha(color) == 0) activity.s(R.string.editor_color_transparent) else preset
                 isSelected = selected
                 isFocusable = true
                 setOnClickListener {
@@ -312,33 +305,31 @@ class NativeEditor(private val activity: UiActivity) {
     }
 
     private fun editAnyColor(keys: List<Pair<String, String>>, after: () -> Unit) {
-        AlertDialog.Builder(activity).setTitle("自定义颜色")
-            .setItems(keys.map { it.first }.toTypedArray()) { _, index ->
-                val (label, key) = keys[index]
-                val input = EditText(activity).apply {
-                    setText(NativeGame.config.optString(key))
-                    hint = "#rrggbb 或 rgba(r,g,b,a)"
+        PetChoiceMenu.show(activity, activity.s(R.string.editor_color_title), keys.map { it.first }) { index ->
+            val (label, key) = keys[index]
+            val input = EditText(activity).apply {
+                setText(NativeGame.config.optString(key))
+                hint = activity.s(R.string.editor_color_hint)
+            }
+            val dialog = AlertDialog.Builder(activity).setTitle(activity.s(R.string.editor_color_input_fmt, label))
+                .setView(FrameLayout(activity).apply {
+                    setPadding(page.dp(20), page.dp(8), page.dp(20), 0)
+                    addView(input)
+                })
+                .setNegativeButton(activity.s(R.string.action_cancel), null)
+                .setPositiveButton(activity.s(R.string.action_save), null).show()
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val color = parseCssColor(input.text.toString())
+                if (color == null) {
+                    input.error = activity.s(R.string.editor_color_hex_hint)
+                } else {
+                    update(key, formatCssColor(color))
+                    dialog.dismiss()
+                    after()
+                    activity.refresh()
                 }
-                AlertDialog.Builder(activity).setTitle("输入" + label)
-                    .setView(FrameLayout(activity).apply {
-                        setPadding(page.dp(20), page.dp(8), page.dp(20), 0)
-                        addView(input)
-                    })
-                    .setNegativeButton("取消", null)
-                    .setPositiveButton("保存", null).show().let { dialog ->
-                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                            val color = parseCssColor(input.text.toString())
-                            if (color == null) {
-                                input.error = "请输入十六进制颜色、rgb 或 rgba"
-                            } else {
-                                update(key, formatCssColor(color))
-                                dialog.dismiss()
-                                after()
-                                activity.refresh()
-                            }
-                        }
-                    }
-            }.show()
+            }
+        }
     }
 
     private fun update(key: String, value: Any) = NativeGame.configure(JSONObject().put(key, value))
@@ -347,8 +338,8 @@ class NativeEditor(private val activity: UiActivity) {
 
     private fun json() {
         val target = File(NativeGame.home, "catalog.json")
-        page.section("自定义养成数据")
-        page.text("直接编辑 catalog.json（物品 / 活动 / 等级 / 突发事件 / 周期表配色）。保存后立即重新加载。")
+        page.section(activity.s(R.string.editor_catalog_section))
+        page.text(activity.s(R.string.editor_catalog_intro))
         val input = EditText(activity).apply {
             gravity = Gravity.TOP
             setTextColor(page.colors.onSurface)
@@ -369,7 +360,7 @@ class NativeEditor(private val activity: UiActivity) {
             setText(if (target.isFile) target.readText() else "{}")
         }
         page.body.addView(input)
-        page.button("保存并应用") {
+        page.button(activity.s(R.string.editor_apply)) {
             runCatching {
                 val catalog = JSONObject(input.text.toString())
                 for (key in listOf("items", "jobs")) {
@@ -384,19 +375,19 @@ class NativeEditor(private val activity: UiActivity) {
                 NativeGame.reloadCatalog()
             }.onSuccess {
                 input.error = null
-                activity.toast("已保存")
+                activity.toast(activity.s(R.string.editor_saved))
             }.onFailure {
                 input.requestFocus()
-                input.error = "请检查 JSON 格式和条目 ID"
+                input.error = activity.s(R.string.editor_json_invalid)
             }
         }
-        page.button("恢复内置数据") {
-            AlertDialog.Builder(activity).setMessage("删除 catalog.json 并恢复内置物品与活动？MOD 不受影响。")
-                .setNegativeButton("取消", null)
-                .setPositiveButton("恢复") { _, _ ->
+        page.button(activity.s(R.string.editor_restore)) {
+            AlertDialog.Builder(activity).setMessage(activity.s(R.string.editor_restore_confirm))
+                .setNegativeButton(activity.s(R.string.action_cancel), null)
+                .setPositiveButton(activity.s(R.string.editor_restore_action)) { _, _ ->
                     target.delete()
                     NativeGame.reloadCatalog()
-                    activity.toast("已恢复内置数据")
+                    activity.toast(activity.s(R.string.editor_restored))
                     activity.refresh()
                 }.show()
         }
@@ -432,12 +423,10 @@ class NativeEditor(private val activity: UiActivity) {
                     }
                     setOnClickListener {
                         val keys = choices.keys.toList()
-                        AlertDialog.Builder(activity).setTitle(field.label)
-                            .setSingleChoiceItems(choices.values.toTypedArray(), keys.indexOf(current)) { dialog, index ->
-                                dialog.dismiss()
-                                current = keys[index]
-                                text = choices[current] ?: current
-                            }.setNegativeButton("取消", null).show()
+                        PetChoiceMenu.show(activity, field.label, choices.values.toList(), selected = keys.indexOf(current)) { index ->
+                            current = keys[index]
+                            text = choices.getValue(current)
+                        }
                     }
                 }
                 column.addView(button, LinearLayout.LayoutParams(-1, page.dp(46)))
@@ -458,8 +447,8 @@ class NativeEditor(private val activity: UiActivity) {
         }
         val dialog = AlertDialog.Builder(activity).setTitle(title)
             .setView(ScrollView(activity).apply { addView(column) })
-            .setNegativeButton("取消", null)
-            .setPositiveButton("保存", null)
+            .setNegativeButton(activity.s(R.string.action_cancel), null)
+            .setPositiveButton(activity.s(R.string.action_save), null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -469,7 +458,7 @@ class NativeEditor(private val activity: UiActivity) {
                     val text = editor.text.toString().trim()
                     val field = fields.first { it.key == key }
                     if (field.numeric && text.isNotEmpty() && text.toIntOrNull() == null) {
-                        editor.error = "需要整数"
+                        editor.error = activity.s(R.string.editor_integer_required)
                         if (invalid == null) invalid = editor
                     }
                     values[key] = text
@@ -514,7 +503,7 @@ class NativeEditor(private val activity: UiActivity) {
         runCatching {
             saveFile(target, root)
             NativeGame.reloadCatalog()
-        }.onFailure { activity.toast("保存失败：${it.message ?: "未知错误"}") }
+        }.onFailure { activity.toast(activity.s(R.string.editor_save_failed_fmt, it.message ?: activity.s(R.string.editor_unknown_error))) }
     }
 
     private fun saveFile(target: File, content: JSONObject) {

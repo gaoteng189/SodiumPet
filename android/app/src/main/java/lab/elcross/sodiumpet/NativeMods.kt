@@ -26,50 +26,53 @@ class NativeMods(private val activity: UiActivity) {
         val disabled = mods.count { !enabled(it) }
         val failed = mods.count { it.name in NativeGame.modErrors }
         val active = mods.size - disabled - failed
-        page.section("MOD · $active 启用 / $disabled 停用" + if (failed > 0) " / $failed 失败" else "")
-        page.text("MOD 是 JSON 文件，放在应用私有目录 mods/ 下。支持新增或覆盖 items / jobs，删除条目用 removeItems / removeJobs，改等级说明用 levels。改完点条目里的「启用」或「重新加载」即可生效。")
+        page.section(
+            if (failed > 0) activity.s(R.string.mods_section_failed_fmt, active, disabled, failed)
+            else activity.s(R.string.mods_section_fmt, active, disabled)
+        )
+        page.text(activity.s(R.string.mods_intro))
 
         if (NativeGame.modErrors.isNotEmpty()) {
-            page.section("加载失败")
+            page.section(activity.s(R.string.mods_load_failed))
             for ((name, reason) in NativeGame.modErrors) {
                 page.text("$name：$reason")
             }
         }
 
-        if (mods.isEmpty()) page.text("还没有 MOD。可以导入现成文件，或生成一个示例。")
+        if (mods.isEmpty()) page.text(activity.s(R.string.mods_empty))
         for (file in mods) {
             val summary = summary(file)
             val state = when {
-                file.name in NativeGame.modErrors -> "加载失败"
-                enabled(file) -> "已启用"
-                else -> "已停用"
+                file.name in NativeGame.modErrors -> activity.s(R.string.mods_state_failed)
+                enabled(file) -> activity.s(R.string.state_enabled)
+                else -> activity.s(R.string.state_disabled)
             }
             page.button(displayName(file) + "　·　" + state + (summary?.let { "　$it" } ?: "")) {
-                val actions = mutableListOf("详情")
-                actions.add(if (enabled(file)) "停用" else "启用")
-                actions.add("删除")
-                AlertDialog.Builder(activity).setTitle(displayName(file))
-                    .setItems(actions.toTypedArray()) { _, index ->
-                        when (actions[index]) {
-                            "详情" -> details(file)
-                            "启用", "停用" -> toggle(file)
-                            "删除" -> confirmDelete(file)
-                        }
-                    }.show()
+                val actions = mutableListOf(activity.s(R.string.mods_detail))
+                actions.add(if (enabled(file)) activity.s(R.string.mods_disable) else activity.s(R.string.mods_enable))
+                actions.add(activity.s(R.string.action_delete))
+                PetChoiceMenu.show(activity, displayName(file), actions) { index ->
+                    when (index) {
+                        0 -> details(file)
+                        1 -> toggle(file)
+                        else -> confirmDelete(file)
+                    }
+                }
             }
         }
 
-        page.section("操作")
-        page.button("导入 MOD 文件") { activity.pick("mod") }
-        page.button("生成示例 MOD") { writeExample() }
-        page.button("重新加载") {
+        page.section(activity.s(R.string.mods_actions))
+        page.button(activity.s(R.string.mods_import)) { activity.pick("mod") }
+        page.button(activity.s(R.string.mods_example)) { writeExample() }
+        page.button(activity.s(R.string.action_reload)) {
             NativeGame.reloadCatalog()
             activity.toast(
-                if (NativeGame.modErrors.isEmpty()) "已重新加载 MOD" else "有 ${NativeGame.modErrors.size} 个 MOD 加载失败"
+                if (NativeGame.modErrors.isEmpty()) activity.s(R.string.mods_reloaded)
+                else activity.s(R.string.mods_reload_failed_fmt, NativeGame.modErrors.size)
             )
             activity.refresh()
         }
-        page.text("停用只是把文件名加上 .disabled，文件本身不会被删除。")
+        page.text(activity.s(R.string.mods_disable_hint))
     }
 
     private fun summary(file: File): String? {
@@ -79,19 +82,20 @@ class NativeMods(private val activity: UiActivity) {
         val jobs = mod.optJSONArray("jobs")?.length() ?: 0
         val removeItems = mod.optJSONArray("removeItems")?.length() ?: 0
         val removeJobs = mod.optJSONArray("removeJobs")?.length() ?: 0
-        if (items > 0) parts.add("物品 +$items")
-        if (jobs > 0) parts.add("活动 +$jobs")
-        if (removeItems > 0) parts.add("删除物品 $removeItems")
-        if (removeJobs > 0) parts.add("删除活动 $removeJobs")
-        if (mod.optJSONObject("levels") != null) parts.add("等级说明")
+        if (items > 0) parts.add(activity.s(R.string.mods_sum_items_fmt, items))
+        if (jobs > 0) parts.add(activity.s(R.string.mods_sum_jobs_fmt, jobs))
+        if (removeItems > 0) parts.add(activity.s(R.string.mods_sum_remove_items_fmt, removeItems))
+        if (removeJobs > 0) parts.add(activity.s(R.string.mods_sum_remove_jobs_fmt, removeJobs))
+        if (mod.optJSONObject("levels") != null) parts.add(activity.s(R.string.mods_sum_levels))
         return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
 
     private fun details(file: File) {
-        val text = runCatching { JSONObject(file.readText()).toString(2) }.getOrElse { "无法读取：${it.message}" }
+        val text = runCatching { JSONObject(file.readText()).toString(2) }
+            .getOrElse { activity.s(R.string.mods_read_failed_fmt, it.message.orEmpty()) }
         AlertDialog.Builder(activity).setTitle(displayName(file))
             .setMessage(text.take(4000))
-            .setPositiveButton("关闭", null).show()
+            .setPositiveButton(activity.s(R.string.action_close), null).show()
     }
 
     private fun toggle(file: File) {
@@ -101,28 +105,28 @@ class NativeMods(private val activity: UiActivity) {
             File(file.parentFile, file.name.dropLast(".disabled".length))
         }
         if (target.exists()) {
-            activity.toast("已有同名 MOD，无法切换状态")
+            activity.toast(activity.s(R.string.mods_toggle_conflict))
             return
         }
         if (!file.renameTo(target)) {
-            activity.toast("重命名失败，请检查文件是否被占用")
+            activity.toast(activity.s(R.string.mods_rename_failed))
             return
         }
         NativeGame.reloadCatalog()
-        activity.toast(NativeGame.modErrors[target.name]?.let { "加载失败：$it" }
-            ?: if (enabled(target)) "已启用" else "已停用")
+        activity.toast(NativeGame.modErrors[target.name]?.let { activity.s(R.string.mods_load_failed_detail_fmt, it) }
+            ?: if (enabled(target)) activity.s(R.string.state_enabled) else activity.s(R.string.state_disabled))
         activity.refresh()
     }
 
     private fun confirmDelete(file: File) {
-        AlertDialog.Builder(activity).setMessage("删除 MOD「${displayName(file)}」？此操作不可撤销。")
-            .setNegativeButton("取消", null)
-            .setPositiveButton("删除") { _, _ ->
+        AlertDialog.Builder(activity).setMessage(activity.s(R.string.mods_delete_confirm_fmt, displayName(file)))
+            .setNegativeButton(activity.s(R.string.action_cancel), null)
+            .setPositiveButton(activity.s(R.string.action_delete)) { _, _ ->
                 if (file.delete()) {
                     NativeGame.reloadCatalog()
-                    activity.toast("已删除")
+                    activity.toast(activity.s(R.string.mods_deleted))
                 } else {
-                    activity.toast("删除失败")
+                    activity.toast(activity.s(R.string.mods_delete_failed))
                 }
                 activity.refresh()
             }.show()
@@ -176,9 +180,9 @@ class NativeMods(private val activity: UiActivity) {
         runCatching { target.writeText(mod.toString(2)) }
             .onSuccess {
                 NativeGame.reloadCatalog()
-                Toast.makeText(activity, "已生成 ${target.name}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(activity, activity.s(R.string.mods_generated_fmt, target.name), Toast.LENGTH_SHORT).show()
             }
-            .onFailure { Toast.makeText(activity, "写入失败：${it.message}", Toast.LENGTH_SHORT).show() }
+            .onFailure { Toast.makeText(activity, activity.s(R.string.mods_write_failed_fmt, it.message.orEmpty()), Toast.LENGTH_SHORT).show() }
         activity.refresh()
     }
 }

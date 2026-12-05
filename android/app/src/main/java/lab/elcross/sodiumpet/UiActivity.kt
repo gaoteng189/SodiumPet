@@ -16,9 +16,13 @@ import androidx.core.view.GravityCompat
 import androidx.activity.result.contract.ActivityResultContracts
 
 class UiActivity : AppCompatActivity() {
-    private val labels = linkedMapOf("panel" to "面板", "feed" to "投喂", "interact" to "互动", "chat" to "聊天",
-        "music" to "本地音乐", "shop" to "试剂店", "photos" to "图库", "storage" to "资料库", "detail" to "角色详情",
-        "editor" to "编辑模式", "mods" to "MOD 管理", "settings" to "设置")
+    /** 路由 → 侧栏/标题文案 */
+    private val routes = linkedMapOf(
+        "panel" to R.string.nav_panel, "feed" to R.string.nav_feed, "interact" to R.string.nav_interact,
+        "chat" to R.string.nav_chat, "music" to R.string.nav_music, "shop" to R.string.nav_shop,
+        "photos" to R.string.nav_photos, "storage" to R.string.nav_storage, "detail" to R.string.nav_detail,
+        "editor" to R.string.nav_editor, "mods" to R.string.nav_mods, "settings" to R.string.nav_settings
+    )
     private lateinit var drawer: DrawerLayout
     private lateinit var scroll: ScrollView
     private lateinit var page: NativePage
@@ -54,7 +58,7 @@ class UiActivity : AppCompatActivity() {
             setImageResource(R.drawable.ic_navigation)
             setColorFilter(colors.onSurface)
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
-            contentDescription = "展开侧边栏"
+            contentDescription = getString(R.string.nav_open_drawer)
             setOnClickListener { drawer.openDrawer(GravityCompat.START) }
         }
         header.addView(toggle, LinearLayout.LayoutParams(dp(52), dp(52)))
@@ -72,8 +76,8 @@ class UiActivity : AppCompatActivity() {
             setPadding(dp(16), dp(8), dp(16), dp(20))
         }
         val navPage = NativePage(this, nav, colors)
-        navPage.button("收起侧边栏") { drawer.closeDrawer(GravityCompat.START) }
-        labels.forEach { (id,label) -> navPage.button(label) { navigate(id) } }
+        navPage.button(getString(R.string.nav_close_drawer)) { drawer.closeDrawer(GravityCompat.START) }
+        routes.forEach { (id, label) -> navPage.button(getString(label)) { navigate(id) } }
         val navScroll = ScrollView(this).apply { setBackgroundColor(colors.surface); addView(nav) }
         drawer.addView(navScroll, DrawerLayout.LayoutParams(minOf(dp(288),resources.displayMetrics.widthPixels - dp(56)), -1, Gravity.START))
         setContentView(drawer)
@@ -117,7 +121,7 @@ class UiActivity : AppCompatActivity() {
 
     fun refresh() {
         if (!::page.isInitialized || isDestroyed) return
-        heading.text = labels[route] ?: "桌宠"
+        heading.text = routes[route]?.let { getString(it) } ?: getString(R.string.nav_pet)
         page.body.removeAllViews()
         // 页面切换时先摘掉音乐页的监听，避免后台的播放进度把别的页面刷掉
         music.close()

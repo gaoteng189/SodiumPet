@@ -74,7 +74,7 @@ internal class NativeAvatarRenderer(private val context: Context, private val st
             actor = null
             attemptedSkin = desiredSkin
             try {
-                val next = CubismAvatar()
+                val next = CubismAvatar(context)
                 try {
                     next.open(AvatarFiles(context, desiredSkin), width, height)
                     next.emote(mood)
@@ -86,7 +86,7 @@ internal class NativeAvatarRenderer(private val context: Context, private val st
                 status(null)
             } catch (e: Exception) {
                 Log.e("NativeAvatar", "Cannot load skin $desiredSkin", e)
-                status("角色加载失败：${e.localizedMessage}")
+                status(context.getString(R.string.avatar_load_failed_fmt, e.localizedMessage.orEmpty()))
             }
         }
         val now = SystemClock.uptimeMillis()
@@ -95,7 +95,7 @@ internal class NativeAvatarRenderer(private val context: Context, private val st
     }
 }
 
-private class CubismAvatar : CubismUserModel() {
+private class CubismAvatar(private val context: Context) : CubismUserModel() {
     private val clips = mutableMapOf<String, List<CubismMotion>>()
     private val expressions = mutableMapOf<String, CubismExpressionMotion>()
     private var motionNames = JSONObject()
@@ -120,7 +120,7 @@ private class CubismAvatar : CubismUserModel() {
         val refs = files.json(entry).getJSONObject("FileReferences")
         fun read(path: String) = files.bytes(base + path)
         loadModel(read(refs.getString("Moc")), true)
-        requireNotNull(model) { "Cubism 无法读取此模型" }
+        requireNotNull(model) { context.getString(R.string.avatar_cubism_unreadable) }
         val renderer = CubismRendererAndroid.create(width, height) as CubismRendererAndroid
         setupRenderer(renderer)
         renderer.isPremultipliedAlpha(true)
@@ -169,7 +169,7 @@ private class CubismAvatar : CubismUserModel() {
                 minY = minOf(minY, v[p+1]); maxY = maxOf(maxY, v[p+1])
             }
         }
-        require(maxX > minX && maxY > minY) { "模型没有可见图层" }
+        require(maxX > minX && maxY > minY) { context.getString(R.string.avatar_no_visible_layers) }
         model.saveParameters()
         play("idle")
     }

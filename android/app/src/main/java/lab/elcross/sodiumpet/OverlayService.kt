@@ -60,7 +60,7 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
     private val heartbeat = object : Runnable {
         override fun run() {
             NativeGame.tick()
-            handler.postDelayed(this, 1000L)
+            handler.postDelayed(this, PetTiming.HEARTBEAT_MS)
         }
     }
     private var activeSkin = ""
@@ -159,7 +159,7 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
         try {
             wm.addView(root, lp)
         } catch (err: Exception) {
-            Toast.makeText(this, "悬浮窗创建失败：${err.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.overlay_create_failed, err.message), Toast.LENGTH_LONG).show()
             stopSelfSafely()
             return
         }
@@ -340,7 +340,7 @@ class OverlayService : Service(), DisplayManager.DisplayListener {
     fun toggleLyric() {
         val enabled = !NativeGame.config.optBoolean("lyricEnabled", false)
         NativeGame.configure(JSONObject().put("lyricEnabled", enabled))
-        Toast.makeText(this, if (enabled) "歌词浮窗已开启" else "歌词浮窗已关闭", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(if (enabled) R.string.lyric_enabled_toast else R.string.lyric_disabled_toast), Toast.LENGTH_SHORT).show()
     }
 
     private fun ensureLyric() {

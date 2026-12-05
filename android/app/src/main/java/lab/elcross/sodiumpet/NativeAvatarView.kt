@@ -83,14 +83,14 @@ class NativeAvatarView(context: Context) : FrameLayout(context) {
                 surface.queueEvent { renderer.select(skinId) }
                 surface.requestRender()
             } else {
-                require(type == "static" || type == "sprite") { "不支持的皮肤类型 $type" }
+                require(type == "static" || type == "sprite") { context.getString(R.string.avatar_unsupported_type_fmt, type) }
                 surface.queueEvent { renderer.release() }
                 surface.visibility = GONE
                 imageAvatar.visibility = VISIBLE
                 imageAvatar.load(files, manifest)
             }
         } catch (err: Exception) {
-            showError("角色加载失败：${err.localizedMessage}")
+            showError(context.getString(R.string.avatar_load_failed_fmt, err.localizedMessage.orEmpty()))
         }
     }
     private fun showError(error: String?) {

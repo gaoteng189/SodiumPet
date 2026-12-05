@@ -64,3 +64,15 @@ APK 位于 `android/app/build/outputs/apk/debug/app-debug.apk`。已有本地签
 ## 模拟器验收
 
 在 MuMu 的多标签模式下，启动页关闭时可能移除应用所在的显示屏。前台服务会在桌面屏幕重新创建角色、气泡和菜单。回到安卓桌面后运行 `node scripts/android-selftest.mjs overlay`，并长按角色检查菜单。
+
+## 文案与多语言
+
+- 界面文案全部放在 `res/values/strings.xml`（中文）与 `res/values-en/strings.xml`（英文）。
+  改文案只要改这两个文件，不要写回 Kotlin。
+- 游戏内容（物品 / 活动 / 台词 / 等级说明）来自 `assets/game_catalog.json` 或 `catalog.json`，
+  不参与界面翻译；`NativeGame` 里的台词与知识库提示词同理。
+- 带参数用位置占位符（`%1$s` / `%1$d`），调用侧统一走 `Context.s(id, *args)`（见 `Strings.kt`）。
+- 轮询、心跳等时间常量集中在 `PetTiming.kt`，避免散落的裸数字（如 `150L` / `1000L`）。
+- 切换语言：系统设置里改语言，或用 `adb shell cmd locale set-app-locales lab.elcross.sodiumpet --locales en-US`
+  只改本应用。
+

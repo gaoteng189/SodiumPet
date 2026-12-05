@@ -42,7 +42,7 @@ class PetOverlayView(context: Context, private val service: OverlayService) : Fr
     })
 
     init {
-        contentDescription = "桌宠，轻点摸头，长按打开菜单"
+        contentDescription = context.getString(R.string.pet_content_desc)
         addView(avatar, LayoutParams(-1, -1))
     }
 
