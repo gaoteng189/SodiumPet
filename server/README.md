@@ -29,6 +29,7 @@ SP_UPDATE_PASSWORD='<口令>' SP_PUBLIC_BASE='http://154.40.44.223:38733' bash i
 | 方法 | 路径 | 鉴权 | 说明 |
 | --- | --- | --- | --- |
 | GET | `/` | 否 | 主站下载页（HTML），见下节 |
+| GET | `/assets/<文件名>` | 否 | 主站图片/字体（WebP 等），一天缓存 |
 | GET | `/health` | 否 | 存活检查（JSON） |
 | GET | `/api/android/latest?versionCode=N` | 是 | 清单；`latest` 为 `null` 表示没有发布过 |
 | GET | `/api/android/versions` | 是 | 最近 20 条发布历史 |
@@ -49,6 +50,11 @@ SP_UPDATE_PASSWORD='<口令>' SP_PUBLIC_BASE='http://154.40.44.223:38733' bash i
 
 - 页面里的下载链接跟着**浏览器访问用的地址**走（读 `Host`，反向代理时看 `X-Forwarded-Proto`），
   所以换域名不用改 `publicBase`；清单接口里的 `mirror` 仍然用 `publicBase`，保证客户端稳定。
+- 页面是自包含的：CSS 内联、图标内联 SVG、图片放在 `server/assets/`（WebP），
+  由 `GET /assets/<文件名>` 提供，只允许 `webp/png/jpg/svg/ico/woff2` 且带一天缓存。
+  换角色立绘直接替换 `assets/xiaona-hero.webp`（建议正方形、1000px 以内、透明底）即可。
+- 用到的图片：`xiaona-hero.webp`（首屏立绘）、`icon.webp`（顶栏头像，缺省时退回「Na」字样）。
+  文件不存在时页面会自动省略对应位置，不会出现裂图。
 - 文案和链接可以在配置的 `site` 段覆盖，没写的字段用 `homepage.DEFAULT_SITE` 兜底：
 
   ```json
@@ -65,11 +71,43 @@ SP_UPDATE_PASSWORD='<口令>' SP_PUBLIC_BASE='http://154.40.44.223:38733' bash i
 - 用域名访问时，把 A 记录指到 VPS，然后开 `http://<域名>:38733/`；本机 80/443 已经被
   别的服务占用，要挂到默认端口只能加一层反向代理。
 - 已经按 **Cloudflare 代理 + Origin Rule** 验证过：域名的 A 记录指到 VPS（橙色云开启），
-  在 Origin Rules 里把目标端口改写成 `38733`，SSL/TLS 模式用 Flexible（源站没有证书）。
+  在 Origin Rules 里把目标端口改写成 `38733`，SSL/TLS 模式用 **Full (strict)**（源站已装证书，见下节）。
   这样浏览器访问 `https://<域名>/`，源站收到的是 `X-Forwarded-Proto: https`，
   页面里的下载链接会自动写成 `https://<域名>/dl/...`，不用改任何配置。
-- 页面响应带 `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:`，
-  只允许内联样式和 data URI 图标。
+- 页面响应带 `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:`，
+  只允许内联样式与本站图片。
+
+## HTTPS（源站证书）
+
+服务在**同一个端口**上同时接受 HTTP 与 HTTPS：连接的第一个字节是 `0x16` 就按 TLS 处理，
+其余按明文 HTTP。这样 Cloudflare 能走 Full (strict) 回源，而 Android 客户端用的
+`http://<ip>:38733` 不用改。
+
+1. 把 Cloudflare Origin CA 证书和私钥放到 VPS（**不要提交进仓库**）：
+
+   ```bash
+   install -d -m 0750 -o root -g sodiumpet-update /etc/sodiumpet-updater/tls
+   install -m 0644 origin-cert.pem /etc/sodiumpet-updater/tls/origin-cert.pem
+   install -m 0640 -o root -g sodiumpet-update origin-key.pem /etc/sodiumpet-updater/tls/origin-key.pem
+   ```
+
+2. 在 `/etc/sodiumpet-updater/config.json` 里加上两个路径，然后 `systemctl restart sodiumpet-updater`：
+
+   ```json
+   "tlsCert": "/etc/sodiumpet-updater/tls/origin-cert.pem",
+   "tlsKey": "/etc/sodiumpet-updater/tls/origin-key.pem"
+   ```
+
+3. Cloudflare 侧：SSL/TLS 模式选 **Full (strict)**；Origin Rules 把目标端口改写成 `38733`。
+
+证书或私钥缺失时服务会打一条 warning 并退回纯 HTTP，不会启动失败。
+上线自检（源站自签链，curl 需要 `-k`）：
+
+```bash
+openssl s_client -connect 127.0.0.1:38733 -servername <域名> </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -dates
+curl -k -sI https://127.0.0.1:38733/ -H 'Host: <域名>' | head -3
+curl -s http://127.0.0.1:38733/health        # 明文仍然可用
+```
 - 页面渲染逻辑的回归测试：`python -m unittest discover -s server -p "test_*.py"`。
 
 `/api/android/latest` 返回示例：

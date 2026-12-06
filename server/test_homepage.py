@@ -125,5 +125,40 @@ class RenderTest(unittest.TestCase):
         self.assertNotIn('onmouseover="alert(1)"', page)
 
 
+class AssetTest(unittest.TestCase):
+    def test_hero_and_icon_render_when_assets_exist(self):
+        page = homepage.render_page({}, LATEST, [LATEST], [], "http://pet.test", lambda name: True,
+                                    "s", "1.2.0", lambda name: True)
+        self.assertIn('src="/assets/xiaona-hero.webp"', page)
+        self.assertIn('src="/assets/icon.webp"', page)
+
+    def test_missing_assets_fall_back_without_broken_images(self):
+        page = homepage.render_page({}, LATEST, [LATEST], [], "http://pet.test", lambda name: True,
+                                    "s", "1.2.0", lambda name: False)
+        self.assertNotIn("/assets/", page)
+        self.assertIn('class="mark"', page)
+        self.assertIn("下载 v0.4.3", page)
+
+    def test_hero_image_is_transparent_webp_with_dimensions(self):
+        page = render()
+        self.assertIn('width="560" height="560"', page)
+        self.assertIn('alt="小钠的贴纸形象', page)
+
+
+class TlsTest(unittest.TestCase):
+    def test_disabled_without_paths(self):
+        import server
+
+        self.assertIsNone(server.build_ssl_context({}))
+        self.assertIsNone(server.build_ssl_context({"tlsCert": "/nope/a.pem", "tlsKey": ""}))
+
+    def test_missing_files_do_not_crash(self):
+        import server
+
+        self.assertIsNone(
+            server.build_ssl_context({"tlsCert": "/nope/a.pem", "tlsKey": "/nope/b.pem"})
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

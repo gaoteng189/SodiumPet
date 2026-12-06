@@ -13,6 +13,8 @@ import hmac
 import json
 import logging
 import os
+import socket
+import ssl
 import tempfile
 import threading
 import time
@@ -24,7 +26,16 @@ from typing import Any
 import homepage
 
 SERVICE = "sodiumpet-updater"
-VERSION = "1.1.0"
+VERSION = "1.3.0"
+ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+ASSET_TYPES = {
+    ".webp": "image/webp",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".svg": "image/svg+xml",
+    ".ico": "image/x-icon",
+    ".woff2": "font/woff2",
+}
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "host": "0.0.0.0",
@@ -36,6 +47,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "maxUploadBytes": 256 * 1024 * 1024,
     "maxAttempts": 10,
     "blockSeconds": 300,
+    "tlsCert": "",
+    "tlsKey": "",
     "site": dict(homepage.DEFAULT_SITE),
 }
 
@@ -223,11 +236,12 @@ class Handler(BaseHTTPRequestHandler):
     def request_base(self) -> str:
         """主站里的链接跟着浏览器访问用的地址走，换域名不用改配置。
 
-        反向代理时 `X-Forwarded-Proto` 优先，这样将来套 HTTPS 也不会串成 http。
+        反向代理时 `X-Forwarded-Proto` 优先，这样套了 Cloudflare 也不会串成 http；
+        直连 TLS 端口时按连接本身判断。
         """
         scheme = (self.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
         if scheme not in ("http", "https"):
-            scheme = "http"
+            scheme = "https" if isinstance(self.connection, ssl.SSLSocket) else "http"
         host = (self.headers.get("Host") or "").strip() or f"127.0.0.1:{self.config['port']}"
         return f"{scheme}://{host}"
 
@@ -239,10 +253,13 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        # 页面是自包含的：样式内联、图标用 data URI，其余一律不许加载
+        # 页面是自包含的：样式内联、图标内联 SVG、图片走 /assets/。
+        # Cloudflare 会自动注入 Web Analytics 的 beacon，放行它以免控制台报 CSP 错误。
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'none'; style-src 'unsafe-inline'; img-src data:; "
+            "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; "
+            "script-src https://static.cloudflareinsights.com; "
+            "connect-src 'self' https://cloudflareinsights.com https://static.cloudflareinsights.com; "
             "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
         )
         self.end_headers()
@@ -263,8 +280,30 @@ class Handler(BaseHTTPRequestHandler):
             lambda name: self.store.file_path(name) is not None,
             SERVICE,
             VERSION,
+            lambda name: (ASSETS_DIR / name).is_file(),
         )
         self.send_html(200, page)
+
+    def asset(self, name: str) -> None:
+        """主站用的图片/字体，只允许白名单扩展名，路径不允许跳出 assets 目录。"""
+        safe = Path(name).name
+        if not safe or safe != name or safe.startswith("."):
+            self.fail(404, "not found")
+            return
+        path = ASSETS_DIR / safe
+        kind = ASSET_TYPES.get(path.suffix.lower())
+        if kind is None or not path.is_file():
+            self.fail(404, "not found")
+            return
+        data = path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "public, max-age=86400")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
 
     # -- 路由 ---------------------------------------------------------------
     def do_GET(self) -> None:
@@ -274,6 +313,8 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/":
             self.site_page()
+        elif path.startswith("/assets/"):
+            self.asset(urllib.parse.unquote(path[len("/assets/"):]))
         elif path == "/health":
             self.send_json(200, {"ok": True, "service": SERVICE, "version": VERSION, "time": int(time.time())})
         elif path == "/api/android/latest":
@@ -505,6 +546,54 @@ def file_digest(path: Path) -> str:
     return digest.hexdigest()
 
 
+def build_ssl_context(config: dict[str, Any]) -> ssl.SSLContext | None:
+    """证书和私钥都在才启用 TLS，缺一个就只跑 HTTP（不阻塞启动）。"""
+    cert = str(config.get("tlsCert") or "")
+    key = str(config.get("tlsKey") or "")
+    if not cert or not key:
+        return None
+    if not (Path(cert).is_file() and Path(key).is_file()):
+        log.warning("tlsCert/tlsKey 不存在，按纯 HTTP 运行")
+        return None
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.load_cert_chain(certfile=cert, keyfile=key)
+    return context
+
+
+class DualProtocolServer(ThreadingHTTPServer):
+    """同一个端口同时接受 HTTP 与 HTTPS：按首字节判断（0x16 = TLS 握手）。
+
+    这样 Cloudflare 可以走 Full (strict) 回源，而 Android 客户端继续用 http:// 不受影响。
+    """
+
+    daemon_threads = True
+    ssl_context: ssl.SSLContext | None = None
+
+    def get_request(self) -> tuple[socket.socket, Any]:
+        conn, addr = super().get_request()
+        context = self.ssl_context
+        if context is None:
+            return conn, addr
+        try:
+            conn.settimeout(15)
+            head = conn.recv(1, socket.MSG_PEEK)
+        except OSError:
+            conn.close()
+            raise
+        if head != b"\x16":
+            conn.settimeout(None)
+            return conn, addr
+        try:
+            tls = context.wrap_socket(conn, server_side=True)
+        except (ssl.SSLError, OSError) as err:
+            log.warning("TLS 握手失败 %s: %s", addr[0], err)
+            conn.close()
+            raise
+        tls.settimeout(None)
+        return tls, addr
+
+
 def load_config(path: str | None) -> dict[str, Any]:
     config = dict(DEFAULT_CONFIG)
     if path:
@@ -537,9 +626,16 @@ def main() -> int:
     Handler.store = Store(Path(str(config["dataDir"])))
     Handler.throttle = Throttle(int(config.get("maxAttempts") or 10), int(config.get("blockSeconds") or 300))
 
-    server = ThreadingHTTPServer((str(config["host"]), int(config["port"])), Handler)
-    server.daemon_threads = True
-    log.info("listening on %s:%s, data=%s", config["host"], config["port"], config["dataDir"])
+    server = DualProtocolServer((str(config["host"]), int(config["port"])), Handler)
+    context = build_ssl_context(config)
+    server.ssl_context = context
+    log.info(
+        "listening on %s:%s (%s), data=%s",
+        config["host"],
+        config["port"],
+        "HTTP + HTTPS" if context else "HTTP only",
+        config["dataDir"],
+    )
     try:
         server.serve_forever()
     except KeyboardInterrupt:

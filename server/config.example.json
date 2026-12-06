@@ -8,6 +8,8 @@
   "maxUploadBytes": 268435456,
   "maxAttempts": 10,
   "blockSeconds": 300,
+  "tlsCert": "",
+  "tlsKey": "",
   "site": {
     "name": "小钠桌宠",
     "tagline": "跑在 Android 手机上的 Live2D 桌宠：化学元素拟人世界观、经济与任务系统、本地音乐播放器、成就、知识库，以及可自定义的界面图标。",
