@@ -21,8 +21,12 @@ val cubismSources = cubismSdk.resolve("Framework/framework/src/main")
 val legacySdk = rootProject.file(providers.gradleProperty("legacyCubismSdk").orElse(providers.environmentVariable("CUBISM_LEGACY_SDK"))
     .getOrElse(cubismSdk.resolveSibling("CubismSdkForJava-5-r.1").path))
 val legacyCore = legacySdk.resolve("Core/android/Live2DCubismCore.aar")
+// R1 只用于 ARMv7 渲染器：装了 R1 才把 legacy dex 打进 assets，
+// 没装时 assembleDebug 仍可跑，release 会在 preBuild 里明确报错。
+val legacyAvailable = legacyCore.isFile
 val legacyRenderer = configurations.create("legacyRenderer") { isCanBeConsumed = false }
 val armv7Libs = tasks.register<Sync>("prepareArmv7Libraries") {
+    onlyIf { legacyAvailable }
     from(zipTree(legacyCore)) { include("jni/armeabi-v7a/*.so") }
     into(layout.buildDirectory.dir("generated/legacyCore"))
 }
@@ -119,11 +123,18 @@ tasks.named("preBuild") {
         check(cubismCore.isFile && cubismSources.resolve("java").isDirectory) {
             "Set CUBISM_JAVA_SDK or -PcubismSdk to the extracted Cubism 5 SDK for Java R5 folder: https://www.live2d.com/en/sdk/download/java/"
         }
+        if (buildingRelease) {
+            check(legacyAvailable) {
+                "Set CUBISM_LEGACY_SDK or -PlegacyCubismSdk to the extracted Cubism 5 SDK for Java R1 folder（ARMv7 包需要它）: https://www.live2d.com/en/sdk/download/java/"
+            }
+        }
     }
 }
 
 dependencies {
-    add(legacyRenderer.name, project(mapOf("path" to ":legacy-cubism", "configuration" to "rendererDex")))
+    if (legacyAvailable) {
+        add(legacyRenderer.name, project(mapOf("path" to ":legacy-cubism", "configuration" to "rendererDex")))
+    }
     implementation(files(cubismCore))
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
