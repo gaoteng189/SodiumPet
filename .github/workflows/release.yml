@@ -83,23 +83,30 @@ jobs:
           } > android/keystore.properties
           echo "signed=true" >> "$GITHUB_OUTPUT"
 
-      - name: Prepare Cubism SDK for Java R5
+      - name: Prepare Cubism SDKs for Java (R5 and ARMv7 R1)
         shell: pwsh
         run: |
-          $archive = Join-Path $env:RUNNER_TEMP 'CubismSdkForJava-5-r.5.zip'
-          Invoke-WebRequest 'https://cubism.live2d.com/sdk-java/bin/CubismSdkForJava-5-r.5.zip' -OutFile $archive
-          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '2BCCF7B3A6CC6FDAEADE2CF1D7A6E544CB4AD71912D0131565648BAA6D515BD3') {
-            throw 'Cubism SDK checksum mismatch'
+          $sdks = @(
+            @{ Version = '5-r.5'; Env = 'CUBISM_JAVA_SDK'; Sha256 = '2BCCF7B3A6CC6FDAEADE2CF1D7A6E544CB4AD71912D0131565648BAA6D515BD3' }
+            @{ Version = '5-r.1'; Env = 'CUBISM_LEGACY_SDK'; Sha256 = '532B07E0CE7ED2DE0D19D1AC68A0B80557DC1EB9CED7FE1F71F346E74D6D2D00' }
+          )
+          foreach ($sdk in $sdks) {
+            $name = "CubismSdkForJava-$($sdk.Version)"
+            $archive = Join-Path $env:RUNNER_TEMP "$name.zip"
+            Invoke-WebRequest "https://cubism.live2d.com/sdk-java/bin/$name.zip" -OutFile $archive
+            if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $sdk.Sha256) {
+              throw "$name checksum mismatch"
+            }
+            Expand-Archive -LiteralPath $archive -DestinationPath $env:RUNNER_TEMP
+            "$($sdk.Env)=$env:RUNNER_TEMP/$name" >> $env:GITHUB_ENV
           }
-          Expand-Archive -LiteralPath $archive -DestinationPath $env:RUNNER_TEMP
-          "CUBISM_JAVA_SDK=$env:RUNNER_TEMP/CubismSdkForJava-5-r.5" >> $env:GITHUB_ENV
 
       - name: Build APK
         env:
           UPDATE_TOKEN: ${{ secrets.UPDATE_TOKEN }}
         run: npm run android:apk:release
 
-      - name: Collect APK
+      - name: Collect ARMv7, ARMv8 and Universal APKs
         id: apk
         run: |
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
@@ -107,26 +114,28 @@ jobs:
           else
             version="$(node -p "require('./package.json').version")"
           fi
-          dir=android/app/build/outputs/apk/release
-          src="$dir/app-release.apk"
-          [ -f "$src" ] || src="$dir/app-release-unsigned.apk"
-          out="SodiumPet-${version}-android.apk"
-          cp "$src" "$out"
-          echo "path=$out" >> "$GITHUB_OUTPUT"
+          node scripts/collect-android-apks.mjs "$version"
+          echo "prefix=release/SodiumPet-${version}-android" >> "$GITHUB_OUTPUT"
 
-      - name: Upload APK
+      - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
           name: SodiumPet-android
-          path: ${{ steps.apk.outputs.path }}
+          path: |
+            ${{ steps.apk.outputs.prefix }}-armv7.apk
+            ${{ steps.apk.outputs.prefix }}-armv8.apk
+            ${{ steps.apk.outputs.prefix }}-universal.apk
           if-no-files-found: error
 
       # 只有 tag 构建且拿到签名密钥时才写进 Release，避免未签名包覆盖正式包
-      - name: Attach APK to release
+      - name: Attach APKs to release
         if: startsWith(github.ref, 'refs/tags/') && steps.signing.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ steps.apk.outputs.path }}
+          files: |
+            ${{ steps.apk.outputs.prefix }}-armv7.apk
+            ${{ steps.apk.outputs.prefix }}-armv8.apk
+            ${{ steps.apk.outputs.prefix }}-universal.apk
           fail_on_unmatched_files: true
           generate_release_notes: false
 
@@ -142,4 +151,4 @@ jobs:
           PAN123_CLIENT_ID: ${{ secrets.PAN123_CLIENT_ID }}
           PAN123_CLIENT_SECRET: ${{ secrets.PAN123_CLIENT_SECRET }}
           PAN123_FOLDER: sodiumpet
-        run: node scripts/publish-update.mjs --apk "${{ steps.apk.outputs.path }}" --123 --verify-full
+        run: node scripts/publish-update.mjs --apk "${{ steps.apk.outputs.prefix }}-universal.apk" --123 --verify-full

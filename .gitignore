@@ -29,6 +29,7 @@ android/.gradle/
 android/.kotlin/
 android/build/
 android/app/build/
+android/legacy-cubism/build/
 android/local.properties
 android/keystore.properties
 *.jks

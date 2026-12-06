@@ -10,20 +10,6 @@ import android.os.Looper
 import android.view.PixelCopy
 import android.widget.FrameLayout
 import android.widget.TextView
-import org.json.JSONObject
-import java.io.File
-
-internal class AvatarFiles(private val context: Context, skinId: String) {
-    private val path = "skins/$skinId"
-    private val folder = File(context.filesDir, "pet/$path").canonicalFile
-    init { require(skinId.isNotBlank() && !skinId.contains('/') && !skinId.contains('\\') && skinId != ".." && skinId != ".") }
-    fun bytes(relative: String): ByteArray {
-        val file = File(folder, relative).canonicalFile
-        require(file.path.startsWith(folder.path + File.separator) && !relative.startsWith('/'))
-        return if (file.isFile) file.readBytes() else context.assets.open("$path/$relative").use { it.readBytes() }
-    }
-    fun json(relative: String) = JSONObject(String(bytes(relative), Charsets.UTF_8))
-}
 
 class NativeAvatarView(context: Context) : FrameLayout(context) {
     private val surface = GLSurfaceView(context)
@@ -31,7 +17,7 @@ class NativeAvatarView(context: Context) : FrameLayout(context) {
     private val notice = TextView(context)
     private var skin = ""
     private var disposed = false
-    private val renderer = NativeAvatarRenderer(context.applicationContext) { error ->
+    private val renderer = createAvatarRenderer(context.applicationContext) { error ->
         post {
             if (imageAvatar.visibility != VISIBLE) showError(error)
         }

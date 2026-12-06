@@ -21,10 +21,15 @@
 
 > ⚠️ 仓库右上角 “Code → Download ZIP” 是**源代码**，没有 APK；可安装的包请从 Releases 或 123 云盘下载。
 
-- **GitHub Releases（推荐）**：<https://github.com/gaoteng189/SodiumPet/releases/latest>
-  - 下载 `SodiumPet-<版本>-android.apk` → 安装 → 打开 → 授予「显示在其他应用上层」→ 点「启动桌宠」
-- **123 云盘（国内加速，每次发布同步更新）**：<https://1820211945.share.123pan.cn/123pan/ofYojv-0rEZh>
-  - 与 Releases 同版本同文件，国内下载更快
+新版本在 [GitHub Releases](https://github.com/gaoteng189/SodiumPet/releases/latest) 提供三种独立安装包，任选其一。根据设备的 Android 系统架构选择：
+
+| Android 系统架构 | 安装包 |
+| --- | --- |
+| 32 位 ARM（`armeabi-v7a`） | `SodiumPet-<版本>-android-armv7.apk` |
+| 64 位 ARM（`arm64-v8a`） | `SodiumPet-<版本>-android-armv8.apk` |
+| 不确定架构，或需要在不同设备上安装 | `SodiumPet-<版本>-android-universal.apk` |
+
+国内也可以从 [123 云盘分享页](https://1820211945.share.123pan.cn/123pan/ofYojv-0rEZh) 下载通用版。
 
 安装环境：Android 8.0（API 26）及以上，targetSdk 35。APK 使用开发者自签名证书
 （`CN=SodiumPet`），后续版本需同一证书才能覆盖安装。
@@ -73,8 +78,8 @@ Android 端没有桌面版的歌词任务栏挂件（改用可拖动的置顶歌
 
 ```bash
 npm install
-npm run android:apk          # 产物：android/app/build/outputs/apk/debug/app-debug.apk
-npm run android:apk:release  # 签名 release 包（需配置 keystore）
+npm run android:apk          # 调试包
+npm run android:apk:release  # 正式包，签名需配置 keystore
 ```
 
 签名：把 keystore 信息写进 `android/keystore.properties`（已在 `.gitignore` 中排除）：
@@ -106,19 +111,19 @@ scripts/publish-update.mjs    发版时上传 APK 并写更新清单
 
 ## 发布流程（维护者）
 
-本仓库只发布 `SodiumPet-<版本>-android.apk`。`.github/workflows/release.yml` 在打 tag 时也只构建
-Android 包（桌面版不构建），配置了签名 secrets 会自动把 APK 挂到对应 Release。
+推送版本标签后，`.github/workflows/release.yml` 构建 ARMv7、ARMv8 和 Universal 三个 Android 包。配置签名 secrets 后，流水线会把三个 APK 附到对应的 GitHub Release。
 
 1. 更新版本号：`package.json` 与 `android/app/build.gradle.kts` 的 `versionName` / `versionCode`
 2. 编写 `docs/RELEASE-v<版本>.md`
-3. 本地构建并签名：`npm run android:apk:release`，产物复制为 `release/SodiumPet-<版本>-android.apk`
+3. 本地构建并签名：运行 `npm run android:apk:release`，再运行
+   `node scripts/collect-android-apks.mjs` 将本版本的三个 APK 按发布文件名复制到 `release/`。
 4. 打 tag 并推送：`git tag -a v<版本> && git push origin main v<版本>`
    - CI 需要以下仓库 secrets 才能产出签名包并附加到 Release，缺省时流水线只留未签名产物：
      `ANDROID_KEYSTORE_BASE64`（keystore 的 base64）、`ANDROID_KEYSTORE_PASSWORD`、
      `ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`
    - 签名包必须用同一个 `CN=SodiumPet` 证书，否则老版本无法覆盖安装
 5. 手动发布（CI 没签名，或要补传时）：`node scripts/publish-release.mjs v<版本>`
-6. **推送到更新服务器**：`SP_UPDATE_TOKEN=<口令> npm run update:publish -- --123 --verify-full`
+6. **将 Universal 包推送到更新服务器**：`SP_UPDATE_TOKEN=<口令> npm run update:publish -- --123 --verify-full`
    （配了 `PAN123_CLIENT_ID` / `PAN123_CLIENT_SECRET` 时会自动把 APK 传到云盘 `sodiumpet` 目录、
    为该目录开启直链空间并取稳定直链；目录名用 `PAN123_FOLDER` 改；不传直链就只发服务器镜像）
    - CI 在打 tag 且配了 `UPDATE_TOKEN` 时会自动跑这一步：123 凭据放在
@@ -126,8 +131,7 @@ Android 包（桌面版不构建），配置了签名 secrets 会自动把 APK �
      本机也可以把 `pan123ClientId` / `pan123ClientSecret` / `pan123Folder`
      写进 `android/local.properties`（已 gitignore）
    - 123 同目录不允许重名：换版本号即可；确实要覆盖同名旧包就加 `--replace`（旧包移入回收站）
-7. **同步 123 云盘**：第 6 步已经用 `--123` 传过就不用了；手动补传时把 APK 放进同一目录，
-   保证与 Release 版本一致
+7. 手动补传 123 云盘时，使用本次 Release 的 Universal 包。第 6 步使用 `--123` 时会自动上传该包。
 
 ## 上游同步
 

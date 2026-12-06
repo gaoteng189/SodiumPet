@@ -4,15 +4,22 @@ Android 8.0 及以上版本通过前台服务显示桌宠。面板、设置、�
 
 ## 构建
 
-安装 JDK 21、Android SDK Platform 35，并从 [Live2D 官网](https://www.live2d.com/en/sdk/download/java/) 下载 Cubism 5 SDK for Java R5。将 `CUBISM_JAVA_SDK` 指向包含 `Core` 和 `Framework` 的解压目录。也可以向 Gradle 传入 `-PcubismSdk=目录`。
+安装 JDK 21、Android SDK Platform 35，并从 [Live2D 官网](https://www.live2d.com/en/sdk/download/java/) 下载 Cubism 5 SDK for Java R5 和 R1。R5 用于 ARM64 和 x86 系列，R1 提供 ARMv7 的 Java 运行时和原生库。在 ARMv7 设备上，可使用 R1 支持的模型，包括内置小钠。两个 SDK 的解压目录均应包含 `Core` 和 `Framework`。
 
 ```powershell
 $env:CUBISM_JAVA_SDK = 'C:\SDKs\CubismSdkForJava-5-r.5'
+$env:CUBISM_LEGACY_SDK = 'C:\SDKs\CubismSdkForJava-5-r.1'
 cd android
 .\gradlew.bat :app:assembleDebug
 ```
 
-APK 位于 `android/app/build/outputs/apk/debug/app-debug.apk`。已有本地签名配置时，运行 `:app:assembleRelease` 可生成签名包。仓库根目录也提供 `npm run android:apk` 和 `npm run android:apk:release`。
+调试包位于 `android/app/build/outputs/apk/debug/`。配置本地签名后运行 `:app:assembleRelease`，签名包写入同级的 `release/` 目录。仓库根目录也提供 `npm run android:apk` 和 `npm run android:apk:release`。
+
+| 发布包 | 签名构建产物 |
+| --- | --- |
+| ARMv7 | `app-armeabi-v7a-release.apk` |
+| ARMv8 | `app-arm64-v8a-release.apk` |
+| Universal | `app-universal-release.apk` |
 
 ## 存档和升级
 
@@ -65,7 +72,7 @@ APK 位于 `android/app/build/outputs/apk/debug/app-debug.apk`。已有本地签
 
 ## 在线更新
 
-- 版本清单由自建更新服务器提供（默认 `http://154.40.44.223:38733`），安装包优先从 123 云盘直链下载，
+- 三种安装包的应用内更新统一下载 Universal 包。版本清单由自建更新服务器提供（默认 `http://154.40.44.223:38733`），安装包优先从 123 云盘直链下载，
   直链失效时回落到服务器镜像；下载完按清单里的 `sha256` 校验，校验不过不会拉起安装。
 - **服务器地址与访问口令编译进 APK**（`BuildConfig.UPDATE_SERVER` / `UPDATE_TOKEN`），
   应用内不提供修改入口，避免用户被引导到第三方更新源。要改地址只能重新构建：

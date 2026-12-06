@@ -189,7 +189,7 @@ async function main() {
   const token = process.env.SP_UPDATE_TOKEN || localProperties().updateToken || ''
   if (!token) throw new Error('缺少 SP_UPDATE_TOKEN（更新服务器密码）')
 
-  const apk = resolve(arg('apk', join(root, 'android', 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk')))
+  const apk = resolve(arg('apk', join(root, 'android', 'app', 'build', 'outputs', 'apk', 'release', 'app-universal-release.apk')))
   if (!existsSync(apk)) throw new Error(`找不到 APK：${apk}`)
   const size = statSync(apk).size
 

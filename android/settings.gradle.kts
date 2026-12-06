@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "SodiumPetAndroid"
 include(":app")
+include(":legacy-cubism")

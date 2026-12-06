@@ -20,6 +20,15 @@ if (!tag) {
   process.exit(1)
 }
 
+const version = tag.replace(/^v/, '')
+const wanted = ['armv7', 'armv8', 'universal'].map((arch) => `SodiumPet-${version}-android-${arch}.apk`)
+for (const name of wanted) {
+  const file = path.join(root, 'release', name)
+  if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    throw new Error(`缺少 ${file}，签名构建后请运行 node scripts/collect-android-apks.mjs ${version}`)
+  }
+}
+
 function gitToken() {
   if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN
   const out = execFileSync('git', ['credential', 'fill'], {
@@ -45,7 +54,6 @@ async function api(url, options = {}) {
   return text ? JSON.parse(text) : null
 }
 
-const version = tag.replace(/^v/, '')
 const notesFile = path.join(root, 'docs', `RELEASE-${tag}.md`)
 const body = fs.existsSync(notesFile) ? fs.readFileSync(notesFile, 'utf8') : `SodiumPet ${tag}`
 
@@ -68,9 +76,6 @@ if (release) {
 }
 
 const assets = await api(`https://api.github.com/repos/${repo}/releases/${release.id}/assets?per_page=100`)
-const wanted = fs
-  .readdirSync(path.join(root, 'release'))
-  .filter((n) => n.startsWith(`SodiumPet-${version}-`) && /\.(zip|exe|apk)$/i.test(n))
 
 /** 大文件用 https.request 流式上传：fetch/undici 默认 5 分钟无响应会超时 */
 function uploadStream(url, file, attempt = 1) {

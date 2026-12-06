@@ -18,6 +18,14 @@ val cubismSdk = rootProject.file(
 )
 val cubismCore = cubismSdk.resolve("Core/android/Live2DCubismCore.aar")
 val cubismSources = cubismSdk.resolve("Framework/framework/src/main")
+val legacySdk = rootProject.file(providers.gradleProperty("legacyCubismSdk").orElse(providers.environmentVariable("CUBISM_LEGACY_SDK"))
+    .getOrElse(cubismSdk.resolveSibling("CubismSdkForJava-5-r.1").path))
+val legacyCore = legacySdk.resolve("Core/android/Live2DCubismCore.aar")
+val legacyRenderer = configurations.create("legacyRenderer") { isCanBeConsumed = false }
+val armv7Libs = tasks.register<Sync>("prepareArmv7Libraries") {
+    from(zipTree(legacyCore)) { include("jni/armeabi-v7a/*.so") }
+    into(layout.buildDirectory.dir("generated/legacyCore"))
+}
 
 // 更新服务器地址与用印：密码不进仓库，靠 local.properties / -PupdateToken / UPDATE_TOKEN 注入
 val localProps = Properties().apply {
@@ -36,14 +44,23 @@ if (buildingRelease && updateToken.isBlank()) {
 val petAssets = tasks.register<Sync>("preparePetAssets") {
     from(rootProject.file("../assets")) { include("skins/**", "stickers/**") }
     from(cubismSources.resolve("assets"))
+    from(legacyRenderer)
     into(layout.buildDirectory.dir("generated/petAssets"))
 }
 
 android {
     namespace = "lab.elcross.sodiumpet"
     sourceSets["main"].java.srcDir(cubismSources.resolve("java"))
+    sourceSets["main"].jniLibs.srcDir(armv7Libs.map { it.destinationDir.resolve("jni") })
     sourceSets["main"].assets.setSrcDirs(listOf(petAssets.map { it.destinationDir }))
     compileSdk = 35
+
+    splits.abi {
+        isEnable = true
+        reset()
+        include("armeabi-v7a", "arm64-v8a")
+        isUniversalApk = true
+    }
 
     defaultConfig {
         applicationId = "lab.elcross.sodiumpet"
@@ -90,12 +107,14 @@ android {
     }
 
     packaging {
+        // The ARMv7 renderer's class loader loads its JNI library from nativeLibraryDir.
+        jniLibs.useLegacyPackaging = true
         resources.excludes += setOf("META-INF/AL2.0", "META-INF/LGPL2.1")
     }
 }
 
 tasks.named("preBuild") {
-    dependsOn(petAssets)
+    dependsOn(petAssets, armv7Libs)
     doFirst {
         check(cubismCore.isFile && cubismSources.resolve("java").isDirectory) {
             "Set CUBISM_JAVA_SDK or -PcubismSdk to the extracted Cubism 5 SDK for Java R5 folder: https://www.live2d.com/en/sdk/download/java/"
@@ -104,6 +123,7 @@ tasks.named("preBuild") {
 }
 
 dependencies {
+    add(legacyRenderer.name, project(mapOf("path" to ":legacy-cubism", "configuration" to "rendererDex")))
     implementation(files(cubismCore))
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")

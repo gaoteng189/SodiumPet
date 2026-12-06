@@ -3,7 +3,6 @@
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.opengl.GLES20 as GL
-import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
 import android.os.SystemClock
 import android.util.Log
@@ -18,7 +17,7 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.min
 
-internal class NativeAvatarRenderer(private val context: Context, private val status: (String?) -> Unit) : GLSurfaceView.Renderer {
+internal class NativeAvatarRenderer(private val context: Context, private val status: (String?) -> Unit, private val labels: IntArray) : PetAvatarRenderer {
     private var desiredSkin = ""
     private var attemptedSkin: String? = null
     private var actor: CubismAvatar? = null
@@ -29,21 +28,16 @@ internal class NativeAvatarRenderer(private val context: Context, private val st
     private var gazeY = 0f
     private var mood: String? = null
 
-    fun select(id: String) { desiredSkin = id }
-    fun motion(name: String) { actor?.play(name) }
-    fun expression(name: String?) { mood = name; actor?.emote(name) }
-    fun lookAt(x: Float, y: Float) { gazeX = x; gazeY = y }
-    fun release() { actor?.dispose(); actor = null; desiredSkin = "" }
+    override fun select(id: String) { desiredSkin = id }
+    override fun motion(name: String) { actor?.play(name) }
+    override fun expression(name: String?) { mood = name; actor?.emote(name) }
+    override fun lookAt(x: Float, y: Float) { gazeX = x; gazeY = y }
+    override fun release() { actor?.dispose(); actor = null; desiredSkin = "" }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         synchronized(CubismFramework::class.java) {
             if (!CubismFramework.isStarted()) {
-                val options = CubismFramework.Option().apply {
-                    loadFileFunction = com.live2d.sdk.cubism.framework.ICubismLoadFileFunction { path ->
-                        context.assets.open(path.trimStart('/')).use { it.readBytes() }
-                    }
-                }
-                CubismFramework.startUp(options)
+                CubismFramework.startUp(CubismApi.options(context))
                 CubismFramework.initialize()
             }
         }
@@ -59,7 +53,7 @@ internal class NativeAvatarRenderer(private val context: Context, private val st
         width = w
         height = h
         GL.glViewport(0, 0, w, h)
-        actor?.setRenderTargetSize(w, h)
+        actor?.resize(w, h)
     }
     override fun onDrawFrame(gl: GL10?) {
         // Cubism clears its mask framebuffer to opaque white and leaves that clear color set.
@@ -74,7 +68,7 @@ internal class NativeAvatarRenderer(private val context: Context, private val st
             actor = null
             attemptedSkin = desiredSkin
             try {
-                val next = CubismAvatar(context)
+                val next = CubismAvatar(context, labels)
                 try {
                     next.open(AvatarFiles(context, desiredSkin), width, height)
                     next.emote(mood)
@@ -86,7 +80,7 @@ internal class NativeAvatarRenderer(private val context: Context, private val st
                 status(null)
             } catch (e: Exception) {
                 Log.e("NativeAvatar", "Cannot load skin $desiredSkin", e)
-                status(context.getString(R.string.avatar_load_failed_fmt, e.localizedMessage.orEmpty()))
+                status(context.getString(labels[0], e.localizedMessage.orEmpty()))
             }
         }
         val now = SystemClock.uptimeMillis()
@@ -95,7 +89,7 @@ internal class NativeAvatarRenderer(private val context: Context, private val st
     }
 }
 
-private class CubismAvatar(private val context: Context) : CubismUserModel() {
+private class CubismAvatar(private val context: Context, private val labels: IntArray) : CubismApi() {
     private val clips = mutableMapOf<String, List<CubismMotion>>()
     private val expressions = mutableMapOf<String, CubismExpressionMotion>()
     private var motionNames = JSONObject()
@@ -120,8 +114,8 @@ private class CubismAvatar(private val context: Context) : CubismUserModel() {
         val refs = files.json(entry).getJSONObject("FileReferences")
         fun read(path: String) = files.bytes(base + path)
         loadModel(read(refs.getString("Moc")), true)
-        requireNotNull(model) { context.getString(R.string.avatar_cubism_unreadable) }
-        val renderer = CubismRendererAndroid.create(width, height) as CubismRendererAndroid
+        requireNotNull(model) { context.getString(labels[1]) }
+        val renderer = createRendererForSize(width, height)
         setupRenderer(renderer)
         renderer.isPremultipliedAlpha(true)
         val atlas = refs.getJSONArray("Textures")
@@ -169,7 +163,7 @@ private class CubismAvatar(private val context: Context) : CubismUserModel() {
                 minY = minOf(minY, v[p+1]); maxY = maxOf(maxY, v[p+1])
             }
         }
-        require(maxX > minX && maxY > minY) { context.getString(R.string.avatar_no_visible_layers) }
+        require(maxX > minX && maxY > minY) { context.getString(labels[2]) }
         model.saveParameters()
         play("idle")
     }
@@ -209,7 +203,6 @@ private class CubismAvatar(private val context: Context) : CubismUserModel() {
     }
     fun dispose() {
         if (textures.isNotEmpty()) GL.glDeleteTextures(textures.size, textures, 0)
-        deleteRenderer()
-        delete()
+        releaseModel()
     }
 }
