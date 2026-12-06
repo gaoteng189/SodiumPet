@@ -22,7 +22,7 @@ val legacySdk = rootProject.file(providers.gradleProperty("legacyCubismSdk").orE
     .getOrElse(cubismSdk.resolveSibling("CubismSdkForJava-5-r.1").path))
 val legacyCore = legacySdk.resolve("Core/android/Live2DCubismCore.aar")
 // R1 只用于 ARMv7 渲染器：装了 R1 才把 legacy dex 打进 assets，
-// 没装时 assembleDebug 仍可跑，release 会在 preBuild 里明确报错。
+// 没装时 assembleDebug 仍可跑，含 ARMv7 的 release 会在 preBuild 里明确报错。
 val legacyAvailable = legacyCore.isFile
 val legacyRenderer = configurations.create("legacyRenderer") { isCanBeConsumed = false }
 val armv7Libs = tasks.register<Sync>("prepareArmv7Libraries") {
@@ -41,6 +41,10 @@ val updateServer = providers.gradleProperty("updateServer").orElse(providers.env
 val updateToken = providers.gradleProperty("updateToken").orElse(providers.environmentVariable("UPDATE_TOKEN"))
     .getOrElse(localProps.getProperty("updateToken", ""))
 val buildingRelease = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
+// ARMv8 包不含 R1 渲染器，只构建它时不必要求 R1 就位。
+val assembling = gradle.startParameter.taskNames.filter { it.contains("ssemble", ignoreCase = true) }
+val releaseNeedsLegacy = buildingRelease &&
+    (assembling.isEmpty() || assembling.any { !it.contains("armv8", ignoreCase = true) })
 if (buildingRelease && updateToken.isBlank()) {
     logger.warn("警告：没有配置 UPDATE_TOKEN / local.properties 的 updateToken，打出来的包无法通过更新服务器鉴权")
 }
@@ -48,8 +52,13 @@ if (buildingRelease && updateToken.isBlank()) {
 val petAssets = tasks.register<Sync>("preparePetAssets") {
     from(rootProject.file("../assets")) { include("skins/**", "stickers/**") }
     from(cubismSources.resolve("assets"))
-    from(legacyRenderer)
     into(layout.buildDirectory.dir("generated/petAssets"))
+}
+
+// R1 的 dex 只有含 ARMv7 的包才用得到，单独生成一份资源目录，只挂到 armv7 / universal。
+val legacyAssets = tasks.register<Sync>("prepareLegacyRenderer") {
+    from(legacyRenderer)
+    into(layout.buildDirectory.dir("generated/legacyRenderer"))
 }
 
 android {
@@ -59,12 +68,24 @@ android {
     sourceSets["main"].assets.setSrcDirs(listOf(petAssets.map { it.destinationDir }))
     compileSdk = 35
 
-    splits.abi {
-        isEnable = true
-        reset()
-        include("armeabi-v7a", "arm64-v8a")
-        isUniversalApk = true
+    // ABI 分包改用品味实现：splits 产出的多个 APK 共用同一份 assets，
+    // 无法让 ARMv8 包丢掉只有 ARMv7 才会加载的 cubism-armv7.dex。
+    flavorDimensions += "abi"
+    productFlavors {
+        create("armv7") {
+            dimension = "abi"
+            ndk { abiFilters += "armeabi-v7a" }
+        }
+        create("armv8") {
+            dimension = "abi"
+            ndk { abiFilters += "arm64-v8a" }
+        }
+        create("universal") {
+            dimension = "abi"
+        }
     }
+    sourceSets.getByName("armv7").assets.srcDir(legacyAssets.map { it.destinationDir })
+    sourceSets.getByName("universal").assets.srcDir(legacyAssets.map { it.destinationDir })
 
     defaultConfig {
         applicationId = "lab.elcross.sodiumpet"
@@ -118,12 +139,12 @@ android {
 }
 
 tasks.named("preBuild") {
-    dependsOn(petAssets, armv7Libs)
+    dependsOn(petAssets, armv7Libs, legacyAssets)
     doFirst {
         check(cubismCore.isFile && cubismSources.resolve("java").isDirectory) {
             "Set CUBISM_JAVA_SDK or -PcubismSdk to the extracted Cubism 5 SDK for Java R5 folder: https://www.live2d.com/en/sdk/download/java/"
         }
-        if (buildingRelease) {
+        if (releaseNeedsLegacy) {
             check(legacyAvailable) {
                 "Set CUBISM_LEGACY_SDK or -PlegacyCubismSdk to the extracted Cubism 5 SDK for Java R1 folder（ARMv7 包需要它）: https://www.live2d.com/en/sdk/download/java/"
             }

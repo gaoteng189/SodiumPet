@@ -13,13 +13,19 @@ cd android
 .\gradlew.bat :app:assembleDebug
 ```
 
-调试包位于 `android/app/build/outputs/apk/debug/`。配置本地签名后运行 `:app:assembleRelease`，签名包写入同级的 `release/` 目录。仓库根目录也提供 `npm run android:apk` 和 `npm run android:apk:release`。
+三种安装包是同一个应用模块下的三个 ABI 变体（`abi` 维度），分别写入
+`android/app/build/outputs/apk/<变体>/<构建类型>/`。配置本地签名后运行 `:app:assembleRelease`
+一次产出全部三份，仓库根目录也提供 `npm run android:apk` 和 `npm run android:apk:release`。
 
-| 发布包 | 签名构建产物 |
-| --- | --- |
-| ARMv7 | `app-armeabi-v7a-release.apk` |
-| ARMv8 | `app-arm64-v8a-release.apk` |
-| Universal | `app-universal-release.apk` |
+| 发布包 | 变体 | 签名构建产物 |
+| --- | --- | --- |
+| ARMv7 | `armv7` | `armv7/release/app-armv7-release.apk` |
+| ARMv8 | `armv8` | `armv8/release/app-armv8-release.apk` |
+| Universal | `universal` | `universal/release/app-universal-release.apk` |
+
+ARMv7 和 Universal 变体额外打包 R1 的 `assets/cubism-armv7.dex` 与 `armeabi-v7a` 原生库；
+ARMv8 变体只含 `arm64-v8a`，不携带 R1 渲染器，构建它时也不需要 `CUBISM_LEGACY_SDK`。
+`node scripts/collect-android-apks.mjs <版本>` 会核对三份产物的 ABI 与渲染器内容。
 
 ## 存档和升级
 

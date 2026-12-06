@@ -91,7 +91,7 @@ keyAlias=sodiumpet
 keyPassword=...
 ```
 
-也可以直接用 Android Studio 打开 `android/` 目录，或 `cd android && ./gradlew assembleDebug`。
+也可以直接用 Android Studio 打开 `android/` 目录，或 `cd android && ./gradlew :app:assembleDebug`（一次产出 ARMv7、ARMv8、Universal 三个调试包）。
 
 > 本仓库只出 Android 安装包。`npm run pack` / `dist:win` / `dist:linux` / `dist:mac` 这些桌面打包脚本
 > 是跟随上游源码保留的，本仓库不使用、也不发布任何桌面产物。
