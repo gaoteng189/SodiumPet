@@ -142,7 +142,9 @@ class Handler(BaseHTTPRequestHandler):
     throttle: Throttle
 
     def log_message(self, fmt: str, *args: Any) -> None:
-        log.info("%s %s", self.address_string(), fmt % args)
+        # 记下这一跳是明文还是 TLS：排查 Cloudflare 的 SSL 模式时直接看日志即可
+        wire = "https" if isinstance(self.connection, ssl.SSLSocket) else "http"
+        log.info("%s %s %s", self.address_string(), wire, fmt % args)
 
     # -- 工具 ---------------------------------------------------------------
     def send_json(self, status: int, payload: dict[str, Any]) -> None:
