@@ -24,6 +24,7 @@ fi
 install -d -m 0755 "$APP_DIR" "$ETC_DIR"
 install -d -m 0750 -o "$APP_USER" -g "$APP_USER" "$DATA_DIR"
 install -m 0644 "$SRC_DIR/server.py" "$APP_DIR/server.py"
+install -m 0644 "$SRC_DIR/homepage.py" "$APP_DIR/homepage.py"
 install -m 0644 "$SRC_DIR/sodiumpet-updater.service" "$UNIT"
 
 if [[ ! -f "$ETC_DIR/config.json" ]]; then

@@ -21,8 +21,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+import homepage
+
 SERVICE = "sodiumpet-updater"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "host": "0.0.0.0",
@@ -34,6 +36,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "maxUploadBytes": 256 * 1024 * 1024,
     "maxAttempts": 10,
     "blockSeconds": 300,
+    "site": dict(homepage.DEFAULT_SITE),
 }
 
 log = logging.getLogger(SERVICE)
@@ -217,13 +220,55 @@ class Handler(BaseHTTPRequestHandler):
         host = self.headers.get("Host") or f"127.0.0.1:{self.config['port']}"
         return f"http://{host}"
 
+    def request_base(self) -> str:
+        """主站里的链接跟着浏览器访问用的地址走，换域名不用改配置。
+
+        反向代理时 `X-Forwarded-Proto` 优先，这样将来套 HTTPS 也不会串成 http。
+        """
+        scheme = (self.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
+        if scheme not in ("http", "https"):
+            scheme = "http"
+        host = (self.headers.get("Host") or "").strip() or f"127.0.0.1:{self.config['port']}"
+        return f"{scheme}://{host}"
+
+    def send_html(self, status: int, body: str) -> None:
+        raw = body.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(raw)
+
+    def site_page(self) -> None:
+        state = self.store.state()
+        channel = "android"
+        latest = (state.get("channels") or {}).get(channel)
+        history = ((state.get("history") or {}).get(channel) or [])
+        page = homepage.render_page(
+            self.config.get("site") or {},
+            latest,
+            history,
+            self.store.file_list(),
+            self.request_base(),
+            lambda name: self.store.file_path(name) is not None,
+            SERVICE,
+            VERSION,
+        )
+        self.send_html(200, page)
+
     # -- 路由 ---------------------------------------------------------------
     def do_GET(self) -> None:
         parsed = urllib.parse.urlsplit(self.path)
         query = urllib.parse.parse_qs(parsed.query)
         path = parsed.path
 
-        if path in ("/", "/health"):
+        if path == "/":
+            self.site_page()
+        elif path == "/health":
             self.send_json(200, {"ok": True, "service": SERVICE, "version": VERSION, "time": int(time.time())})
         elif path == "/api/android/latest":
             self.latest(query)
@@ -459,6 +504,8 @@ def load_config(path: str | None) -> dict[str, Any]:
     if path:
         with open(path, "r", encoding="utf-8") as handle:
             config.update(json.load(handle))
+    # site 段按字段合并，配置里只写要改的项即可
+    config["site"] = {**homepage.DEFAULT_SITE, **(config.get("site") or {})}
     return config
 
 

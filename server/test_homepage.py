@@ -1,0 +1,129 @@
+"""主站渲染的回归测试：`python -m unittest discover -s server -p "test_*.py"`"""
+
+from __future__ import annotations
+
+import unittest
+
+import homepage
+
+
+LATEST = {
+    "versionName": "0.4.3",
+    "versionCode": 9,
+    "size": 10857133,
+    "file": "SodiumPet-0.4.3-android.apk",
+    "sha256": "557b71f7c96015171b777b354aef8bb31a74ad0f37720c44b5953ea8f91671bf",
+    "publishedAt": "2026-12-05T10:27:46Z",
+    "notes": "新增在线更新\n【新增】\n- 下载后按 sha256 校验\n- 弹窗改自绘",
+    "url": "https://cdn.example.com/SodiumPet-0.4.3-android.apk",
+    "mandatory": False,
+}
+
+
+def render(latest=LATEST, history=None, files=None, has_file=True, site=None, base="http://pet.test"):
+    return homepage.render_page(
+        site or {},
+        latest,
+        [LATEST] if history is None else history,
+        [{"name": "SodiumPet-0.4.3-android.apk", "size": 10857133}] if files is None else files,
+        base,
+        (lambda name: has_file),
+        "sodiumpet-updater",
+        "1.1.0",
+    )
+
+
+class FormatTest(unittest.TestCase):
+    def test_size(self):
+        self.assertEqual(homepage.format_size(10857133), "10.4 MB")
+        self.assertEqual(homepage.format_size(512), "512 B")
+        self.assertEqual(homepage.format_size(0), "—")
+        self.assertEqual(homepage.format_size(None), "—")
+
+    def test_time_is_utc_plus_8(self):
+        self.assertEqual(homepage.format_time("2026-12-05T10:27:46Z"), "2026-12-05 18:27")
+        self.assertEqual(homepage.format_time(""), "—")
+        self.assertEqual(homepage.format_time("不是时间"), "不是时间")
+
+
+class DownloadTest(unittest.TestCase):
+    def test_prefers_mirror_when_file_exists(self):
+        self.assertEqual(
+            homepage.download_of(LATEST, "http://pet.test", lambda name: True),
+            "http://pet.test/dl/SodiumPet-0.4.3-android.apk",
+        )
+
+    def test_falls_back_to_url_when_file_missing(self):
+        self.assertEqual(
+            homepage.download_of(LATEST, "http://pet.test", lambda name: False),
+            "https://cdn.example.com/SodiumPet-0.4.3-android.apk",
+        )
+
+    def test_filename_is_quoted(self):
+        entry = dict(LATEST, file="含 空格.apk")
+        self.assertEqual(
+            homepage.download_of(entry, "http://pet.test", lambda name: True),
+            "http://pet.test/dl/%E5%90%AB%20%E7%A9%BA%E6%A0%BC.apk",
+        )
+
+
+class HistoryTest(unittest.TestCase):
+    def test_same_version_is_merged(self):
+        entries = [dict(LATEST), dict(LATEST, size=1), {"versionName": "0.4.2", "versionCode": 8}]
+        merged = homepage.dedupe_history(entries)
+        self.assertEqual([item["versionName"] for item in merged], ["0.4.3", "0.4.2"])
+
+    def test_limit_applies(self):
+        entries = [{"versionName": f"0.4.{i}", "versionCode": i} for i in range(20)]
+        self.assertEqual(len(homepage.dedupe_history(entries, 3)), 3)
+
+    def test_missing_file_is_reported(self):
+        page = render(history=[{"versionName": "0.4.1", "versionCode": 7}], has_file=False)
+        self.assertIn("文件已清理", page)
+
+
+class RenderTest(unittest.TestCase):
+    def test_download_button_and_version(self):
+        page = render()
+        self.assertIn("下载 v0.4.3", page)
+        self.assertIn("10.4 MB · APK", page)
+        self.assertIn("http://pet.test/dl/SodiumPet-0.4.3-android.apk", page)
+
+    def test_backup_link_uses_direct_url(self):
+        self.assertIn("https://cdn.example.com/SodiumPet-0.4.3-android.apk", render())
+
+    def test_mandatory_tag(self):
+        self.assertIn("强制更新", render(latest=dict(LATEST, mandatory=True)))
+        self.assertNotIn("强制更新", render())
+
+    def test_notes_become_list_and_details(self):
+        page = render()
+        self.assertIn("<li>下载后按 sha256 校验</li>", page)
+        self.assertIn('class="notes-head"', page)
+        self.assertIn("<details", page)
+
+    def test_empty_state(self):
+        page = render(latest=None, history=[], files=[])
+        self.assertIn("还没有发布版本", page)
+        self.assertNotIn("下载 v", page)
+
+    def test_site_config_overrides_defaults(self):
+        page = render(site={"name": "测试站", "repoUrl": "https://example.com/repo"})
+        self.assertIn("测试站", page)
+        self.assertIn("https://example.com/repo", page)
+
+    def test_html_is_escaped(self):
+        page = render(
+            latest=dict(LATEST, versionName="<script>alert(1)</script>", notes='<img src=x onerror="alert(1)">')
+        )
+        self.assertNotIn("<script>alert(1)</script>", page)
+        self.assertNotIn('<img src=x onerror="alert(1)">', page)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", page)
+
+    def test_quote_in_version_does_not_break_attribute(self):
+        page = render(site={"name": '" onmouseover="alert(1)'})
+        self.assertNotIn('onmouseover="alert(1)"', page)
+
+
+if __name__ == "__main__":
+    unittest.main()

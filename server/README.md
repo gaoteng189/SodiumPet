@@ -28,7 +28,8 @@ SP_UPDATE_PASSWORD='<口令>' SP_PUBLIC_BASE='http://154.40.44.223:38733' bash i
 
 | 方法 | 路径 | 鉴权 | 说明 |
 | --- | --- | --- | --- |
-| GET | `/health` | 否 | 存活检查 |
+| GET | `/` | 否 | 主站下载页（HTML），见下节 |
+| GET | `/health` | 否 | 存活检查（JSON） |
 | GET | `/api/android/latest?versionCode=N` | 是 | 清单；`latest` 为 `null` 表示没有发布过 |
 | GET | `/api/android/versions` | 是 | 最近 20 条发布历史 |
 | GET | `/dl/<文件名>` | 否 | 镜像下载，支持 `Range` |
@@ -39,6 +40,31 @@ SP_UPDATE_PASSWORD='<口令>' SP_PUBLIC_BASE='http://154.40.44.223:38733' bash i
 
 鉴权头：`X-Update-Token: <口令>`（也接受 `Authorization: Bearer <口令>` 或 `?token=`）。
 同一 IP 连续失败 10 次会临时封 300 秒。
+
+## 主站
+
+`GET /` 直接返回一个浏览器能看的下载页（[homepage.py](./homepage.py)）：最新版本卡片、
+本次更新说明、功能简介、版本历史（同一版本多次发布会自动合并）、接口说明和镜像文件列表。
+页面是自包含的（内联 CSS 与 SVG 图标），不额外挂静态资源；APP 请求的清单接口不受影响。
+
+- 页面里的下载链接跟着**浏览器访问用的地址**走（读 `Host`，反向代理时看 `X-Forwarded-Proto`），
+  所以换域名不用改 `publicBase`；清单接口里的 `mirror` 仍然用 `publicBase`，保证客户端稳定。
+- 文案和链接可以在配置的 `site` 段覆盖，没写的字段用 `homepage.DEFAULT_SITE` 兜底：
+
+  ```json
+  "site": {
+    "name": "小钠桌宠",
+    "tagline": "……",
+    "repoUrl": "https://github.com/gaoteng189/SodiumPet",
+    "upstreamUrl": "https://github.com/Tian-XiaRi/SodiumPet",
+    "panUrl": "https://yun.123pan.cn/?homeFilePath=44846618",
+    "historyLimit": 10
+  }
+  ```
+
+- 用域名访问时，把 A 记录指到 VPS，然后开 `http://<域名>:38733/`；本机 80/443 已经被
+  别的服务占用，要挂到默认端口只能加一层反向代理。
+- 页面渲染逻辑的回归测试：`python -m unittest discover -s server -p "test_*.py"`。
 
 `/api/android/latest` 返回示例：
 

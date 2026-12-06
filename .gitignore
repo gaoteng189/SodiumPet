@@ -48,3 +48,4 @@ android/app/src/main/assets/stickers/
 .123-links.jsonl
 # 123 开放平台 access_token 缓存（有频率限制，本地复用）
 .123-token.json
+__pycache__/
