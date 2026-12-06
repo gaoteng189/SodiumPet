@@ -9,4 +9,5 @@
 - 版本号需同时更新 `package.json` 与 `android/app/build.gradle.kts` 的 `versionName` / `versionCode`；
   APK 必须用同一个 `CN=SodiumPet` 证书签名，否则老版本无法覆盖安装。
 - 每次发布后把同一份 APK 同步到 123 云盘目录
-  <https://yun.123pan.cn/?homeFilePath=44846618>。
+  <https://yun.123pan.cn/?homeFilePath=44846618>（这是**存储目录**，给更新服务取直链用）；
+  面向用户的分享页是 <https://1820211945.share.123pan.cn/123pan/ofYojv-0rEZh>。

@@ -24,7 +24,7 @@ DEFAULT_SITE: dict[str, Any] = {
     "本地音乐播放器、成就、知识库，以及可自定义的界面图标。",
     "repoUrl": "https://github.com/gaoteng189/SodiumPet",
     "upstreamUrl": "https://github.com/Tian-XiaRi/SodiumPet",
-    "panUrl": "https://yun.123pan.cn/?homeFilePath=44846618",
+    "panUrl": "https://1820211945.share.123pan.cn/123pan/ofYojv-0rEZh",
     "historyLimit": 10,
     "heroImage": "xiaona-hero.webp",
     "appIcon": "icon.webp",

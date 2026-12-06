@@ -77,10 +77,13 @@ SP_UPDATE_PASSWORD='<口令>' SP_PUBLIC_BASE='http://154.40.44.223:38733' bash i
     "tagline": "……",
     "repoUrl": "https://github.com/gaoteng189/SodiumPet",
     "upstreamUrl": "https://github.com/Tian-XiaRi/SodiumPet",
-    "panUrl": "https://yun.123pan.cn/?homeFilePath=44846618",
+    "panUrl": "https://1820211945.share.123pan.cn/123pan/ofYojv-0rEZh",
     "historyLimit": 10
   }
   ```
+
+- `panUrl` 是给用户看的 123 云盘**分享页**（浏览、手动下载）；更新服务用的
+  `cdn.123clouddisk.com` 直链只出现在清单与「备用下载」按钮上，不当作浏览入口。
 
 - 用域名访问时，把 A 记录指到 VPS，然后开 `http://<域名>:38733/`；本机 80/443 已经被
   别的服务占用，要挂到默认端口只能加一层反向代理。
