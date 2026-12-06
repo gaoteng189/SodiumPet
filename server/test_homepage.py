@@ -53,11 +53,9 @@ class DownloadTest(unittest.TestCase):
             "http://pet.test/dl/SodiumPet-0.4.3-android.apk",
         )
 
-    def test_falls_back_to_url_when_file_missing(self):
-        self.assertEqual(
-            homepage.download_of(LATEST, "http://pet.test", lambda name: False),
-            "https://cdn.example.com/SodiumPet-0.4.3-android.apk",
-        )
+    def test_missing_file_yields_no_link(self):
+        # 清单里的 url 是更新用的存储直链，页面上不暴露它
+        self.assertEqual(homepage.download_of(LATEST, "http://pet.test", lambda name: False), "")
 
     def test_filename_is_quoted(self):
         entry = dict(LATEST, file="含 空格.apk")
@@ -89,8 +87,20 @@ class RenderTest(unittest.TestCase):
         self.assertIn("10.4 MB · APK", page)
         self.assertIn("http://pet.test/dl/SodiumPet-0.4.3-android.apk", page)
 
-    def test_backup_link_uses_direct_url(self):
-        self.assertIn("https://cdn.example.com/SodiumPet-0.4.3-android.apk", render())
+    def test_backup_button_goes_to_share_page_not_direct_link(self):
+        page = render(site={"panUrl": "https://share.test/abc"})
+        self.assertIn('href="https://share.test/abc"', page)
+        self.assertNotIn("cdn.example.com", page)
+
+    def test_direct_link_never_appears_on_page(self):
+        page = render()
+        self.assertNotIn("cdn.example.com", page)
+        self.assertIn("123 云盘", page)
+
+    def test_falls_back_to_share_page_when_mirror_missing(self):
+        page = render(site={"panUrl": "https://share.test/abc"}, has_file=False)
+        self.assertIn("去 123 云盘下载 v0.4.3", page)
+        self.assertNotIn("cdn.example.com", page)
 
     def test_mandatory_tag(self):
         self.assertIn("强制更新", render(latest=dict(LATEST, mandatory=True)))

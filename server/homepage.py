@@ -555,13 +555,13 @@ def quote_path(name: str) -> str:
 def download_of(
     entry: dict[str, Any] | None, base: str, has_file: Callable[[str], bool]
 ) -> str:
-    """优先给本机镜像（/dl/），文件不在磁盘上再退回清单里的 url。"""
+    """只给本机镜像（/dl/）。清单里的 url 是更新用的存储直链，不在页面上暴露。"""
     if not entry:
         return ""
     name = str(entry.get("file") or "")
     if name and has_file(name):
         return f"{base}/dl/{quote_path(name)}"
-    return str(entry.get("url") or "").strip()
+    return ""
 
 
 HEAD_RE = re.compile(r"^【(.+)】$")
@@ -676,23 +676,36 @@ def _stage(cfg: dict[str, Any], latest: dict[str, Any] | None, has_asset: Callab
     )
 
 
-def _cta(latest: dict[str, Any] | None, base: str, has_file: Callable[[str], bool]) -> str:
+def _cta(
+    latest: dict[str, Any] | None,
+    base: str,
+    has_file: Callable[[str], bool],
+    cfg: dict[str, Any],
+) -> str:
     if not latest:
         return ""
-    url = download_of(latest, base, has_file)
-    direct = str(latest.get("url") or "").strip()
-    mirror = f"{base}/dl/{quote_path(str(latest.get('file') or ''))}" if latest.get("file") else ""
+    version = esc(latest.get("versionName"))
+    size = esc(format_size(latest.get("size")))
+    mirror = download_of(latest, base, has_file)
+    pan = str(cfg.get("panUrl") or "").strip()
     parts = []
-    if url:
+    if mirror:
         parts.append(
-            f'<a class="btn btn-primary" href="{esc(url)}" rel="noopener">'
-            f'{icon("download")}<span><span class="label">下载 v{esc(latest.get("versionName"))}</span>'
-            f'<span class="sub">{esc(format_size(latest.get("size")))} · APK</span></span></a>'
+            f'<a class="btn btn-primary" href="{esc(mirror)}" rel="noopener">'
+            f'{icon("download")}<span><span class="label">下载 v{version}</span>'
+            f'<span class="sub">{size} · APK</span></span></a>'
         )
-    if direct and direct != mirror and url != direct:
+        if pan:
+            # 备用下载走云盘分享页，不暴露更新用的存储直链
+            parts.append(
+                f'<a class="btn btn-ghost" href="{esc(pan)}" rel="noopener">'
+                f'{icon("external")}<span>123 云盘</span></a>'
+            )
+    elif pan:
         parts.append(
-            f'<a class="btn btn-ghost" href="{esc(direct)}" rel="noopener">'
-            f'{icon("external")}<span>备用下载</span></a>'
+            f'<a class="btn btn-primary" href="{esc(pan)}" rel="noopener">'
+            f'{icon("external")}<span><span class="label">去 123 云盘下载 v{version}</span>'
+            f'<span class="sub">{size} · APK</span></span></a>'
         )
     parts.append(f'<a class="btn btn-ghost" href="#history">{icon("clock")}<span>历史版本</span></a>')
     return '<div class="cta">' + "".join(parts) + "</div>"
@@ -819,7 +832,7 @@ def render_page(
 
     if latest:
         hero_body = (
-            _cta(latest, base, has_file)
+            _cta(latest, base, has_file, cfg)
             + _trust(latest, cfg)
         )
     else:
