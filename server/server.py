@@ -13,6 +13,7 @@ import hmac
 import json
 import logging
 import os
+import secrets
 import socket
 import ssl
 import tempfile
@@ -245,7 +246,7 @@ class Handler(BaseHTTPRequestHandler):
         host = (self.headers.get("Host") or "").strip() or f"127.0.0.1:{self.config['port']}"
         return f"{scheme}://{host}"
 
-    def send_html(self, status: int, body: str) -> None:
+    def send_html(self, status: int, body: str, nonce: str = "") -> None:
         raw = body.encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -253,12 +254,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        # 页面是自包含的：样式内联、图标内联 SVG、图片走 /assets/。
-        # Cloudflare 会自动注入 Web Analytics 的 beacon，放行它以免控制台报 CSP 错误。
+        # 页面自带一份内联脚本（主题切换），用一次性 nonce 放行；
+        # 样式内联、图片走 /assets/，其余一律不许加载。
+        # Cloudflare 会自动注入 Web Analytics 的 beacon，一并放行以免控制台报错。
+        script_src = "'none'" if not nonce else f"'nonce-{nonce}' https://static.cloudflareinsights.com"
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; "
-            "script-src https://static.cloudflareinsights.com; "
+            f"default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; "
+            f"script-src {script_src}; "
             "connect-src 'self' https://cloudflareinsights.com https://static.cloudflareinsights.com; "
             "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
         )
@@ -271,6 +274,7 @@ class Handler(BaseHTTPRequestHandler):
         channel = "android"
         latest = (state.get("channels") or {}).get(channel)
         history = ((state.get("history") or {}).get(channel) or [])
+        nonce = secrets.token_urlsafe(16)
         page = homepage.render_page(
             self.config.get("site") or {},
             latest,
@@ -281,8 +285,9 @@ class Handler(BaseHTTPRequestHandler):
             SERVICE,
             VERSION,
             lambda name: (ASSETS_DIR / name).is_file(),
+            nonce,
         )
-        self.send_html(200, page)
+        self.send_html(200, page, nonce)
 
     def asset(self, name: str) -> None:
         """主站用的图片/字体，只允许白名单扩展名，路径不允许跳出 assets 目录。"""

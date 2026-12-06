@@ -55,6 +55,20 @@ SP_UPDATE_PASSWORD='<口令>' SP_PUBLIC_BASE='http://154.40.44.223:38733' bash i
   换角色立绘直接替换 `assets/xiaona-hero.webp`（建议正方形、1000px 以内、透明底）即可。
 - 用到的图片：`xiaona-hero.webp`（首屏立绘）、`icon.webp`（顶栏头像，缺省时退回「Na」字样）。
   文件不存在时页面会自动省略对应位置，不会出现裂图。
+
+## 主题
+
+默认**日间**，右上角按钮切到**夜间**，选择记在 `localStorage`（键 `sodiumpet-theme`），
+刷新后保持。实现要点：
+
+- 两套配色都是完整设计（不是反色）：日间暖白底 `#f5f7fb` + 白卡片 + 深墨字，
+  夜间 `#070a12` + 四级表面色阶；切换只换 CSS 变量，`:root` 是日间、`[data-theme="night"]` 覆盖。
+- 首屏前就有内联脚本读 `localStorage` 设置 `data-theme`，避免闪白/闪黑；
+  脚本被 `script-src 'nonce-…'` 放行，nonce 每次请求随机生成（`secrets.token_urlsafe(16)`）。
+- 按钮带 `aria-pressed` 与随状态变化的 `aria-label`，键盘可操作；
+  JS 不可用时按钮保持 `hidden`，页面照样是日间主题。
+- 页面渲染逻辑的回归测试：`python -m unittest discover -s server -p "test_*.py"`
+  （覆盖转义、去重、链接回退、资源缺失、主题与 TLS 配置）。
 - 文案和链接可以在配置的 `site` 段覆盖，没写的字段用 `homepage.DEFAULT_SITE` 兜底：
 
   ```json
@@ -108,7 +122,6 @@ openssl s_client -connect 127.0.0.1:38733 -servername <域名> </dev/null 2>/dev
 curl -k -sI https://127.0.0.1:38733/ -H 'Host: <域名>' | head -3
 curl -s http://127.0.0.1:38733/health        # 明文仍然可用
 ```
-- 页面渲染逻辑的回归测试：`python -m unittest discover -s server -p "test_*.py"`。
 
 `/api/android/latest` 返回示例：
 

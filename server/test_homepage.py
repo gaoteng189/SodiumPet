@@ -160,5 +160,35 @@ class TlsTest(unittest.TestCase):
         )
 
 
+class ThemeTest(unittest.TestCase):
+    def test_default_theme_is_light(self):
+        page = render()
+        self.assertIn('<html lang="zh-CN">', page)
+        self.assertIn('content="light dark"', page)
+        self.assertIn("--bg:#f5f7fb", homepage.CSS)
+
+    def test_toggle_button_present_and_hidden_by_default(self):
+        page = render()
+        self.assertIn('id="theme-toggle"', page)
+        self.assertIn("aria-pressed=\"false\"", page)
+        self.assertIn("hidden", page)
+        self.assertIn("class=\"icon-sun\"", page)
+        self.assertIn("class=\"icon-moon\"", page)
+
+    def test_script_uses_nonce_when_given(self):
+        page = homepage.render_page({}, LATEST, [LATEST], [], "http://pet.test", lambda n: True,
+                                    "s", "1.3.0", lambda n: True, "abc123")
+        self.assertIn('<script nonce="abc123">', page)
+        self.assertIn("sodiumpet-theme", page)
+
+    def test_script_is_plain_without_nonce(self):
+        self.assertIn("<script>", render())
+
+    def test_light_tokens_are_default_and_night_override_exists(self):
+        self.assertIn("--bg:#f5f7fb", homepage.CSS)
+        self.assertIn('[data-theme="night"]', homepage.CSS)
+        self.assertIn("prefers-reduced-motion", homepage.CSS)
+
+
 if __name__ == "__main__":
     unittest.main()
