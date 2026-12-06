@@ -64,6 +64,12 @@ SP_UPDATE_PASSWORD='<口令>' SP_PUBLIC_BASE='http://154.40.44.223:38733' bash i
 
 - 用域名访问时，把 A 记录指到 VPS，然后开 `http://<域名>:38733/`；本机 80/443 已经被
   别的服务占用，要挂到默认端口只能加一层反向代理。
+- 已经按 **Cloudflare 代理 + Origin Rule** 验证过：域名的 A 记录指到 VPS（橙色云开启），
+  在 Origin Rules 里把目标端口改写成 `38733`，SSL/TLS 模式用 Flexible（源站没有证书）。
+  这样浏览器访问 `https://<域名>/`，源站收到的是 `X-Forwarded-Proto: https`，
+  页面里的下载链接会自动写成 `https://<域名>/dl/...`，不用改任何配置。
+- 页面响应带 `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:`，
+  只允许内联样式和 data URI 图标。
 - 页面渲染逻辑的回归测试：`python -m unittest discover -s server -p "test_*.py"`。
 
 `/api/android/latest` 返回示例：
