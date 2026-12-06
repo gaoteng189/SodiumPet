@@ -1213,13 +1213,20 @@ async function webSearchAll(q: string): Promise<string> {
 
 async function captureScreenDataUrl(): Promise<string> {
   try {
-    const sources = await desktopCapturer.getSources({
-      types: ['screen'],
-      thumbnailSize: { width: 1280, height: 720 }
-    })
-    if (!sources.length) return ''
-    const img = sources[0].thumbnail
-    return 'data:image/png;base64,' + img.toPNG().toString('base64')
+    const { screen } = await import('electron')
+    const d = screen.getPrimaryDisplay()
+    // 部分 Windows 机器给固定 1280x720 会拿到空缩略图，按主屏实际分辨率请求
+    const size = { width: Math.round(d.size.width), height: Math.round(d.size.height) }
+    for (const thumbnailSize of [size, { width: 1920, height: 1080 }, { width: 1280, height: 720 }]) {
+      const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize })
+      if (!sources.length) continue
+      const img = sources[0].thumbnail
+      if (img.isEmpty()) continue
+      const png = img.toPNG()
+      if (!png.length) continue
+      return 'data:image/png;base64,' + png.toString('base64')
+    }
+    return ''
   } catch (err) {
     console.warn('[screen] 截屏失败', err)
     return ''
@@ -2529,7 +2536,20 @@ function registerIpc(): void {
               currentFlavor()
             )
           } catch (err) {
-            reply = '（小声）这个模型好像不支持看图片……换个支持视觉的模型试试？ (´･ω･)  '
+            const raw = String((err as Error)?.message ?? err)
+            const m2 = raw.match(/HTTP (\d{3})/)
+            const code = m2 ? m2[1] : ''
+            if (code === '401' || code === '403') {
+              reply = `（小声）密钥没有权限…（HTTP ${code}）(´･ω･)`
+            } else if (code === '400' || code === '404' || code === '422') {
+              reply =
+                `（小声）这个模型不接受图片…识图/识屏需要多模态模型（如 glm-4v-flash、qwen-vl 系列）；` +
+                `DeepSeek 的 deepseek-chat / deepseek-reasoner 是纯文本模型。（HTTP ${code}）`
+            } else if (raw.includes('空回复')) {
+              reply = '（歪头）模型只回了思考内容，没有描述图片……换一个视觉模型试试？'
+            } else {
+              reply = `（小声）看图失败了：${raw.slice(0, 100)}`
+            }
             bubbleStreamChunk(reply)
           }
         }

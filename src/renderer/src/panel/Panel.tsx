@@ -1953,6 +1953,13 @@ export default function Panel(): React.ReactElement {
                           {isAndroid
                             ? '密钥保存在本机应用数据中，可用系统凭据加密。没配置时她会用本地台词回你。'
                             : '密钥只存在本机的存档目录（data/profiles/<档案>/llm.json），可用系统凭据加密。没配置时她会用本地台词回你。'}
+                          {!isAndroid && (
+                            <>
+                              <br />
+                              「识图 / 看屏幕」需要多模态模型（如 glm-4v-flash、qwen-vl 系列）；DeepSeek
+                              的 chat 模型是纯文本的，不支持图片。
+                            </>
+                          )}
                         </p>
                       </>
                     )}
