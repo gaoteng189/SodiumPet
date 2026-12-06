@@ -123,6 +123,13 @@ curl -k -sI https://127.0.0.1:38733/ -H 'Host: <域名>' | head -3
 curl -s http://127.0.0.1:38733/health        # 明文仍然可用
 ```
 
+访问日志会在客户端 IP 后面标出这一跳是明文还是 TLS，用来确认 Cloudflare 的回源方式：
+
+```text
+INFO 162.158.193.12 https "GET / HTTP/1.1" 200 -   ← CF 回源走 TLS（Full / Full strict）
+INFO 112.120.48.94 http "GET /health HTTP/1.1" 200 -  ← 直连明文
+```
+
 `/api/android/latest` 返回示例：
 
 ```json
