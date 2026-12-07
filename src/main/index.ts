@@ -1077,7 +1077,11 @@ function positionBubble(): void {
   })
 }
 
+let petHidden = false
+
 function say(text: string, duration = 6500): void {
+  // 托盘隐藏桌宠后不再弹随机气泡
+  if (petHidden || (mainWindow && !mainWindow.isVisible())) return
   createBubbleWindow()
   bubbleWindow?.setBounds({ width: 440, height: 96 })
   positionBubble()
@@ -1108,6 +1112,11 @@ function sendBubbleStream(channel: string, payload?: unknown): void {
 }
 
 function bubbleStreamStart(): void {
+  if (petHidden || (mainWindow && !mainWindow.isVisible())) {
+    bubbleStreamLen = 0
+    hiddenStream = true
+    return
+  }
   createBubbleWindow()
   bubbleStreamLen = 0
   if (bubbleTimer) clearTimeout(bubbleTimer)
@@ -1134,6 +1143,8 @@ function bubbleStreamChunk(chunk: string): void {
   sendBubbleStream('pet:bubble:stream:chunk', { text: chunk })
 }
 
+let hiddenStream = false
+
 function bubbleStreamEnd(full: string): void {
   if (lastChatUser) {
     appendChatHistory('user', lastChatUser)
@@ -1141,6 +1152,10 @@ function bubbleStreamEnd(full: string): void {
     lastChatUser = ''
   }
   const duration = Math.min(20_000, 2500 + full.length * 90)
+  if (hiddenStream) {
+    hiddenStream = false
+    return
+  }
   sendBubbleStream('pet:bubble:stream:end', { duration })
   if (bubbleTimer) clearTimeout(bubbleTimer)
   bubbleTimer = setTimeout(() => bubbleWindow?.hide(), duration)
@@ -2363,8 +2378,14 @@ function createTray(): void {
         label: '显示 / 隐藏',
         click: () => {
           if (!mainWindow) return
-          if (mainWindow.isVisible()) mainWindow.hide()
-          else mainWindow.show()
+          if (mainWindow.isVisible()) {
+            petHidden = true
+            mainWindow.hide()
+            bubbleWindow?.hide()
+          } else {
+            petHidden = false
+            mainWindow.show()
+          }
         }
       },
       { type: 'separator' },

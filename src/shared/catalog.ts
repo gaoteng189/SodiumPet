@@ -1,4 +1,4 @@
-import { ITEMS, JOBS, type Item, type JobDef } from './petState'
+import { ITEMS, JOBS, boostItemEffects, type Item, type JobDef } from './petState'
 import { DEFAULT_PERIODIC_STYLE, type PeriodicStyle } from './elements'
 
 export interface LevelMeta {
@@ -83,18 +83,6 @@ export function getCatalogLevels(): CatalogLevels {
 }
 
 /** 用编辑过的数据整体替换内置目录（主进程与渲染进程各自调用一次） */
-/** 心情/电子类道具正向加成 ×1.5（与内置数据保持一致） */
-export function boostItemEffects(items: Item[]): void {
-  for (const it of items) {
-    const eff = it.effects as Record<string, number> | undefined
-    if (!eff) continue
-    for (const k of ['mood', 'electron']) {
-      const v = eff[k]
-      if (typeof v === 'number' && v > 0) eff[k] = Math.round(v * 1.5)
-    }
-  }
-}
-
 export function applyCatalog(data: CatalogData | null | undefined): boolean {
   if (!data) return false
   let changed = false

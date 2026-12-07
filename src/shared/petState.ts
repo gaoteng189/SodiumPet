@@ -222,13 +222,23 @@ export const ITEMS: Item[] = [
 ]
 
 // 心情 / 精力类道具正向加成统一 ×1.5（写进数据，商店、背包、编辑器显示一致）
-for (const it of ITEMS) {
-  const eff = it.effects as Record<string, number>
-  for (const k of ['mood', 'electron']) {
-    const v = eff?.[k]
-    if (typeof v === 'number' && v > 0) eff[k] = Math.round(v * 1.5)
+// 用 id 集合保证只放大一次：目录二次加载（applyCatalog）不会重复放大
+const boostedItemIds = new Set<string>()
+
+export function boostItemEffects(items: Item[]): void {
+  for (const it of items) {
+    if (!it || !it.id || boostedItemIds.has(it.id)) continue
+    boostedItemIds.add(it.id)
+    const eff = it.effects as Record<string, number> | undefined
+    if (!eff) continue
+    for (const k of ['mood', 'electron']) {
+      const v = eff[k]
+      if (typeof v === 'number' && v > 0) eff[k] = Math.round(v * 1.5)
+    }
   }
 }
+
+boostItemEffects(ITEMS)
 
 export function itemById(id: string): Item | undefined {
   return ITEMS.find((i) => i.id === id)
