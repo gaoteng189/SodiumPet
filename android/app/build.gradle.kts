@@ -91,8 +91,8 @@ android {
         applicationId = "lab.elcross.sodiumpet"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.4.3"
+        versionCode = 10
+        versionName = "0.5.0"
         buildConfigField("String", "UPDATE_SERVER", "\"$updateServer\"")
         buildConfigField("String", "UPDATE_TOKEN", "\"$updateToken\"")
     }
