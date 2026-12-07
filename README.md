@@ -134,6 +134,8 @@ scripts/publish-update.mjs    发版时上传 APK 并写更新清单
      想保留旧包并直接报错，加 `--keep-existing`
 7. 手动补传 123 云盘时，使用本次 Release 的 Universal 包。第 6 步使用 `--123` 时会自动上传该包。
 
+发版时的逐项检查与踩过的坑见 [`docs/RELEASE-CHECKLIST.md`](docs/RELEASE-CHECKLIST.md)。
+
 ## 上游同步
 
 本仓库从上游 `Tian-XiaRi/SodiumPet` 合并桌面端更新。Android 相关代码在本仓库独立维护，本仓库不向上游提交 PR。
