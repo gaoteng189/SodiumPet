@@ -7,7 +7,8 @@
  *
  * `--123` 需要 123 云盘开放平台的应用凭据（PAN123_CLIENT_ID / PAN123_CLIENT_SECRET）
  * 云盘目录默认 `sodiumpet`（PAN123_FOLDER，支持 a/b 多级，会自动创建并开启直链空间）。
- * 目录里没有同名文件就先上传，有就直接取稳定直链。
+ * 目录里没同名文件就直接上传；同名且内容一致就复用，内容不同就把旧包移进回收站再上传
+ * （`--keep-existing` 可改成保留旧包直接报错）。
  */
 import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -92,6 +93,8 @@ function summarizeNotes(markdown, limit = 600) {
   for (const raw of markdown.split(/\r?\n/)) {
     const line = raw.trim()
     if (!line || line.startsWith('```') || line.startsWith('>')) continue
+    // 表格在手表对话框里没法看，整行丢掉（连表头分隔行一起）
+    if (line.startsWith('|')) continue
     if (/^#\s/.test(line)) {
       if (!skippedTitle) { skippedTitle = true; continue }
       continue
@@ -136,9 +139,10 @@ async function resolveFrom123(apk, fileName) {
     if (String(existing.etag ?? '').toLowerCase() === etag) {
       console.log(`目录里已有同一份 ${fileName}（fileId ${fileId}），直接取直链`)
     } else {
-      console.log(`目录里的 ${fileName} 内容不是这一版（etag ${String(existing.etag ?? '').slice(0, 8)}…）`)
-      if (!flag('replace')) {
-        throw new Error('123 云盘同目录不允许重名：换个版本号，或加 --replace 把旧文件移进回收站再传')
+      // 同目录不允许重名，所以默认先把同名旧文件移进回收站再传；--keep-existing 可以保留旧文件并报错
+      console.log(`目录里的 ${fileName} 内容不是这一版（etag ${String(existing.etag ?? '').slice(0, 8)}…），替换旧文件`)
+      if (flag('keep-existing')) {
+        throw new Error('123 云盘同目录不允许重名：换个版本号，或去掉 --keep-existing 让脚本把旧文件移进回收站')
       }
       await trashFiles(token, [fileId])
       console.log(`旧文件 ${fileName} 已移入回收站`)

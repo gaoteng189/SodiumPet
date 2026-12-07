@@ -130,7 +130,8 @@ scripts/publish-update.mjs    发版时上传 APK 并写更新清单
      `PAN123_CLIENT_ID` / `PAN123_CLIENT_SECRET` secret 里，目录固定为 `sodiumpet`；
      本机也可以把 `pan123ClientId` / `pan123ClientSecret` / `pan123Folder`
      写进 `android/local.properties`（已 gitignore）
-   - 123 同目录不允许重名：换版本号即可；确实要覆盖同名旧包就加 `--replace`（旧包移入回收站）
+   - 123 同目录不允许重名：脚本会先查同名文件，内容不同就自动把旧包移进回收站再上传；
+     想保留旧包并直接报错，加 `--keep-existing`
 7. 手动补传 123 云盘时，使用本次 Release 的 Universal 包。第 6 步使用 `--123` 时会自动上传该包。
 
 ## 上游同步
