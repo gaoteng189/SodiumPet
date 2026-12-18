@@ -66,11 +66,10 @@ class NativeGamePages(private val activity: UiActivity) {
     }
     private fun overview() {
         val lv = game.level
-        val element = elementAt(lv)
         page.title(game.state.optString("name","小钠"))
-        val xp = game.state.optLong("exp") - game.xpAt(lv)
+        val xp = if (lv >= NativeGame.LEVEL_CAP) game.requiredXp(lv) else game.state.optLong("exp") - game.xpAt(lv)
         val header = group()
-        label(header, if (game.normal) "Lv.$lv" else "Lv.$lv　" + element.optString("symbol") + " · " + element.optString("name"), 20f, true)
+        label(header, levelText(lv), 20f, true)
         label(header, activity.s(R.string.page_exp) + " $xp / ${game.requiredXp(lv)}　　" + activity.s(R.string.page_money_fmt, game.state.optLong("money")))
         label(header, status(), 14f)
         page.section(activity.s(R.string.page_status))
@@ -229,7 +228,14 @@ class NativeGamePages(private val activity: UiActivity) {
         page.button(activity.s(R.string.page_rest)) { act("rest") }
         page.button(if (game.state.optBoolean("sleeping")) activity.s(R.string.page_wake) else activity.s(R.string.page_sleep)) { act("sleep") }
     }
-    private fun elementAt(level: Int) = game.catalog.getJSONArray("elements").getJSONObject(level.coerceIn(1,118) - 1)
+    private fun elementAt(level: Int) = game.catalog.getJSONArray("elements").getJSONObject((level.coerceAtLeast(1) - 1) % 118)
+    /** 等级标题：普通模式只显示 Lv；化学模式 ≤118 级显示「Mg · 镁」，更高等级按段显示元素符号（如 Lv.119 → Og · H，Lv.354 → Og · Og · Og） */
+    private fun levelText(lv: Int): String {
+        if (game.normal) return "Lv.$lv"
+        val blocks = game.chemLevelBlocks(lv)
+        val symbols = blocks.joinToString(" · ") { elementAt(it).optString("symbol") }
+        return if (blocks.size == 1) "Lv.$lv　$symbols · " + elementAt(blocks[0]).optString("name") else "Lv.$lv　$symbols"
+    }
     private fun detail() {
         page.title(activity.s(R.string.page_detail_title))
         picker(activity.s(R.string.page_view), linkedMapOf("status" to activity.s(R.string.page_status_records),"elements" to activity.s(R.string.page_elements)),if (summary) "status" else "elements") { summary = it == "status" }

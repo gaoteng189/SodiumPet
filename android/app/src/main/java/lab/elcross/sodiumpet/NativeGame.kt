@@ -62,16 +62,23 @@ object NativeGame {
     private val barkTimes = mutableMapOf<String, Long>()
     private var playing = false
     private var defaults: JSONObject = JSONObject()
+    /** 等级上限：118 个元素 × 3 轮 */
+    const val LEVEL_CAP = 354
+    private const val CHEM_BLOCK = 118
+    private const val CHEM_BLOCKS_MAX = 3
+    /** 两次自动购买之间的最短间隔，避免刷钱 */
+    private const val AUTO_BUY_COOLDOWN_MS = 90_000L
+    private var lastAutoBuyAt = 0L
     val items get() = catalog.getJSONArray("items").rows()
     val jobs get() = catalog.getJSONArray("jobs").rows()
     val stats get() = state.getJSONObject("stats")
     val level: Int get() {
         var xp = state.optLong("exp")
         var lv = 1
-        while (lv < 500 && xp >= requiredXp(lv)) { xp -= requiredXp(lv); lv++ }
+        while (lv < LEVEL_CAP && xp >= requiredXp(lv)) { xp -= requiredXp(lv); lv++ }
         return lv
     }
-    val cap get() = 100 + 10 * listOf(5,15,30,50,75,105,140,180,225,275).count { level >= it }
+    val cap get() = 100 + 10 * listOf(5,15,30,50,75,105,140,180,225,275,320).count { level >= it }
     val normal get() = when (config.optString("flavorMode")) {
         "normal" -> true
         "chemistry" -> false
@@ -205,6 +212,17 @@ object NativeGame {
         state = data.optJSONObject(profileKey("save")) ?: baseSave
         state.fillMissing(baseSave)
         state.getJSONObject("stats").fillMissing(baseSave.getJSONObject("stats"))
+        if (!state.optBoolean("countersFixed")) {
+            // 旧存档统计修复（上游 v0.2.11）：早期数据里购买次数没记全，导致「使用 > 购买」；一次性把 buy: 补齐到 use:
+            val counters = state.getJSONObject("counters")
+            for (key in counters.keys().asSequence().toList()) {
+                if (!key.startsWith("use:")) continue
+                val used = counters.optInt(key)
+                val buyKey = "buy:" + key.removePrefix("use:")
+                if (counters.optInt(buyKey) < used) counters.put(buyKey, used)
+            }
+            state.put("countersFixed", true)
+        }
         val baseConfig = JSONObject(defaults.getJSONObject("config").toString()).put("currentSkin", meta.optString("skinId", "xiaona"))
         config = data.optJSONObject(profileKey("config")) ?: baseConfig
         val oldTheme = config.optString("themeMode")
@@ -270,6 +288,15 @@ object NativeGame {
     }
     fun requiredXp(level: Int) = 50L + (level - 1) * 15
     fun xpAt(level: Int) = (level - 1L) * (100L + (level - 2L) * 15L) / 2
+    /**
+     * 化学等级对应的显示段：前几段固定 118（Og），最后一段是当前元素。
+     * Lv.1 → [1]；Lv.118 → [118]；Lv.119 → [118, 1]；Lv.237 → [118, 118, 1]；Lv.354 → [118, 118, 118]。
+     */
+    fun chemLevelBlocks(level: Int): List<Int> {
+        val lv = level.coerceIn(1, LEVEL_CAP)
+        val blocks = minOf(CHEM_BLOCKS_MAX, (lv - 1) / CHEM_BLOCK + 1)
+        return List(blocks - 1) { CHEM_BLOCK } + (((lv - 1) % CHEM_BLOCK) + 1)
+    }
     fun itemName(it: JSONObject) = if (normal) it.optString("nameNormal", it.optString("name")) else it.optString("name")
     fun itemDesc(it: JSONObject) = if (normal) it.optString("descNormal", it.optString("desc")) else it.optString("desc")
     fun statLabel(key: String): String = catalog.getJSONObject("labels").getJSONObject(if (normal) "normal" else "chemistry").optString(key, key)
@@ -349,8 +376,7 @@ object NativeGame {
             if (minute == config.optString("sleepAt") && state.isNull("job")) state.put("sleeping", true)
             if (minute == config.optString("wakeAt")) state.put("sleeping", false)
         }
-        if (config.optBoolean("autoBuy") && stats.optDouble("satiety") < 25 && state.getJSONObject("inventory").optInt("riceball") == 0)
-            items.find { it.optString("id") == "riceball" }?.let { if (buy(it, it.optInt("price"))) log("购买了" + itemName(it)) }
+        autoBuy(now)
         advanceEvents(now)
         if (now >= nextBark) {
             nextBark = now + Random.nextLong(55_000, 135_001)
@@ -374,10 +400,59 @@ object NativeGame {
         count("buy:$id")
         return true
     }
+    /** 吃掉/用掉背包里的一件物品（不写日志）；库存不足返回 false。 */
+    private fun consume(item: JSONObject): Boolean {
+        val id = item.getString("id")
+        val bag = state.getJSONObject("inventory")
+        val stock = bag.optInt(id)
+        if (stock < 1) return false
+        bag.put(id, stock - 1)
+        val effects = item.optJSONObject("effects") ?: JSONObject()
+        val factor = if (item.optBoolean("liked")) 1.2 else 1.0
+        for (key in effects.keys()) addStat(key, (effects.optDouble(key) * factor).roundToInt().toDouble())
+        state.put("exp", state.optLong("exp") + item.optInt("exp", (item.optInt("price") / 4.0).roundToInt().coerceIn(2,15)))
+        count("use:$id")
+        return true
+    }
+    /**
+     * 自动购买（对齐上游 v0.2.11）：按最紧急的状态需求挑一件买得起的道具，买完立刻用。
+     * 覆盖饱食 / 石蜡油 / 电子 / 心情偏低与氧化（脏污）偏高，好感度不作为触发条件；
+     * 优先挑库存里没有的、便宜的，再在前几个候选里随机，避免总买同一种；两次之间至少间隔 90 秒。
+     */
+    private fun autoBuy(now: Long) {
+        if (!config.optBoolean("autoBuy") || !state.isNull("job") || state.optBoolean("sleeping")) return
+        if (now - lastAutoBuyAt <= AUTO_BUY_COOLDOWN_MS) return
+        val st = stats
+        val needs = listOf(
+            "satiety" to if (st.optDouble("satiety") < 30) 30 - st.optDouble("satiety") else 0.0,
+            "paraffin" to if (st.optDouble("paraffin") < 25) 25 - st.optDouble("paraffin") else 0.0,
+            "electron" to if (st.optDouble("electron") < 25) 25 - st.optDouble("electron") else 0.0,
+            "mood" to if (st.optDouble("mood") < 30) 30 - st.optDouble("mood") else 0.0,
+            "oxidation" to if (st.optDouble("oxidation") > 70) st.optDouble("oxidation") - 70 else 0.0
+        )
+        val key = needs.filter { it.second > 0 }.maxByOrNull { it.second }?.first ?: return
+        val boost = if (key == "oxidation") -1 else 1
+        val money = state.optLong("money")
+        val inventory = state.getJSONObject("inventory")
+        val candidates = items.filter { item ->
+            if (item.optInt("price") > money) return@filter false
+            val effects = item.optJSONObject("effects") ?: return@filter false
+            val value = effects.optDouble(key, 0.0)
+            if (if (boost == 1) value <= 0.0 else value >= 0.0) return@filter false
+            // 别买会明显加重氧化（脏污）的东西
+            if (effects.optDouble("oxidation", 0.0) > 12) return@filter false
+            true
+        }.sortedWith(compareBy<JSONObject> { if (inventory.optInt(it.optString("id")) > 0) 1 else 0 }.thenBy { it.optInt("price") })
+        val pick = if (candidates.isEmpty()) null else candidates[Random.nextInt(minOf(candidates.size, 4))]
+        if (pick == null || !buy(pick, pick.optInt("price"))) return
+        lastAutoBuyAt = now
+        log("自动购买了" + itemName(pick))
+        if (consume(pick)) log("使用了" + itemName(pick))
+        onMessage?.invoke("（自己翻出钱包）有点" + statLabel(key) + "的问题，买个" + itemName(pick) + "~ (๑´ڡ`๑)")
+    }
     @Synchronized fun action(name: String, payload: String = ""): String {
         val now = System.currentTimeMillis()
         val cooldowns = state.getJSONObject("cooldowns")
-        val bag = state.getJSONObject("inventory")
         val message = when(name) {
             "pet" -> {
                 if (eventUntil > now) return resolveEvent()
@@ -404,14 +479,7 @@ object NativeGame {
             }
             "use" -> {
                 val item = items.find { it.optString("id") == payload } ?: return "没有这件商品"
-                val stock = bag.optInt(payload)
-                if (stock < 1) return "背包里没有了"
-                bag.put(payload, stock - 1)
-                val effects = item.optJSONObject("effects") ?: JSONObject()
-                val factor = if (item.optBoolean("liked")) 1.2 else 1.0
-                for (key in effects.keys()) addStat(key, (effects.optDouble(key) * factor).roundToInt().toDouble())
-                state.put("exp", state.optLong("exp") + item.optInt("exp", (item.optInt("price") / 4.0).roundToInt().coerceIn(2,15)))
-                count("use:$payload")
+                if (!consume(item)) return "背包里没有了"
                 "使用了" + itemName(item)
             }
             "work" -> {
@@ -464,14 +532,14 @@ object NativeGame {
         val countsByJob = jobs.groupBy { it.optString("kind") }.mapValues { (_, list) -> list.sumOf { counts["job:" + it.optString("id")] ?: 0 } }
         val countsByCategory = items.groupBy { it.optString("category") }.mapValues { (_, list) -> list.sumOf { counts["use:" + it.optString("id")] ?: 0 } }
         val metrics = mapOf("job" to state.optLong("jobsDone"), "money" to state.optLong("money"), "lv" to level.toLong(),
-            "bond" to stats.optLong("bond"), "hour" to state.optLong("playtimeMs") / 3_600_000, "oil" to counters.optLong("use:oil"),
+            "bond" to stats.optLong("bond"), "hour" to state.optLong("playtimeMs") / 3_600_000, "oil" to (counters.optLong("use:oil") + counters.optLong("use:oil_plus")),
             "photo" to counters.optLong("photo:capture"), "book" to (countsByCategory["book"] ?: 0).toLong(), "gift" to (countsByCategory["gift"] ?: 0).toLong(),
             "use" to counts.filterKeys { it.startsWith("use:") }.values.sum().toLong(), "buy" to counts.filterKeys { it.startsWith("buy:") }.values.sum().toLong())
         for (a in catalog.getJSONArray("achievements").rows()) {
             val id = a.getString("id")
             if (unlocked.has(id)) continue
             val prefix = id.takeWhile { !it.isDigit() }
-            val goal = id.drop(prefix.length).trimEnd('k').toIntOrNull() ?: 0
+            val goal = a.optInt("goal", id.drop(prefix.length).trimEnd('k').toIntOrNull() ?: 0)
             val met = when (id) {
                 "first_job" -> state.optInt("jobsDone") > 0
                 "birthday_set" -> state.optString("birthday").length == 5
