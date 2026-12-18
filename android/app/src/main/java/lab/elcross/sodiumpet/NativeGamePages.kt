@@ -190,14 +190,19 @@ class NativeGamePages(private val activity: UiActivity) {
     }
     /** 物品行：左侧主按钮打开详情，右侧 ☆/★ 一键收藏；长按主按钮也能切换 */
     private fun itemRow(item: JSONObject, label: String, favorite: Boolean, onClick: () -> Unit) {
-        val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
-        page.body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = page.dp(6) })
+        // 两个按钮字号不同：默认的基线对齐会把主按钮往下挤，底线超出这一行被裁掉，所以关掉基线对齐
+        val row = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            isBaselineAligned = false
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        page.body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = page.dp(10) })
         val main = Button(activity).apply {
             text = label
             isAllCaps = false
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            minHeight = page.dp(48)
-            setPadding(page.dp(16), page.dp(8), page.dp(16), page.dp(8))
+            minHeight = page.dp(52)
+            setPadding(page.dp(16), page.dp(10), page.dp(16), page.dp(10))
             setTextColor(page.colors.onSurface)
             textSize = 15f
             background = RippleDrawable(ColorStateList.valueOf(page.colors.accent and 0x00ffffff or 0x24000000),
@@ -213,15 +218,15 @@ class NativeGamePages(private val activity: UiActivity) {
             textSize = 18f
             gravity = Gravity.CENTER
             minWidth = 0
-            minHeight = page.dp(48)
-            setPadding(page.dp(8), page.dp(4), page.dp(8), page.dp(4))
+            minHeight = page.dp(52)
+            setPadding(page.dp(8), page.dp(6), page.dp(8), page.dp(6))
             setTextColor(foreground)
             background = RippleDrawable(ColorStateList.valueOf(foreground and 0x00ffffff or 0x24000000),
                 GradientDrawable().apply { setColor(page.colors.surface); cornerRadius = page.dp(12).toFloat() }, null)
             contentDescription = activity.s(if (favorite) R.string.page_fav_remove else R.string.page_fav_add)
             setOnClickListener { toggleFavorite(item) }
         }
-        row.addView(star, LinearLayout.LayoutParams(page.dp(48), -2).apply { marginStart = page.dp(6) })
+        row.addView(star, LinearLayout.LayoutParams(page.dp(48), -2).apply { marginStart = page.dp(8) })
     }
     private fun toggleFavorite(item: JSONObject) {
         val added = game.toggleFavoriteItem(item.getString("id"))
