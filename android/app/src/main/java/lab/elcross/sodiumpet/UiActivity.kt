@@ -180,7 +180,7 @@ class UiActivity : AppCompatActivity() {
         page.body.removeAllViews()
         // 商店和背包的按钮阴影会延伸到行间与页边距，仍由外层 ScrollView 限制滚动范围。
         val inventory = route == "shop" || route == "feed"
-        page.body.clipToPadding = !inventory
+        page.body.clipToPadding = !inventory && !(route == "settings" && argument == "save")
         page.body.clipChildren = !inventory
         // 页面切换时先摘掉音乐页的监听，避免后台的播放进度把别的页面刷掉
         music.close()

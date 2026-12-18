@@ -268,7 +268,7 @@
     <string name="summary_interact">Touch, sleep schedule and lyrics</string>
     <string name="summary_text">Chemistry and everyday wording</string>
     <string name="summary_role">Switch characters and import skins</string>
-    <string name="summary_save">Profiles, birthday and mods</string>
+    <string name="summary_save">Backups, profiles, birthday and mods</string>
     <string name="summary_ai">Personas, models and API connection</string>
     <string name="summary_kb">Manage saved reference documents</string>
     <string name="settings_exit">Quit pet</string>
@@ -315,6 +315,23 @@
     <string name="settings_new_profile">New profile</string>
     <string name="settings_new_profile_name">New profile name</string>
     <string name="settings_new_profile_role">Character for the new profile</string>
+    <string name="save_backup">Backup and restore</string>
+    <string name="save_profiles">My profiles</string>
+    <string name="save_export">Export saves (JSON)</string>
+    <string name="save_import">Import saves</string>
+    <string name="save_check_legacy">Find older saves on this device</string>
+    <string name="save_scope">Backups include progress and preferences for all profiles. Save AI settings, chat history and external files separately.</string>
+    <string name="save_exported">Backup saved to the selected location</string>
+    <string name="save_export_failed">Export failed. Check the destination and available space.</string>
+    <string name="save_read_failed">Could not read the backup. Select a complete JSON save file.</string>
+    <string name="save_too_large">The backup exceeds the 16 MiB import limit.</string>
+    <string name="save_picker_failed">Could not open the system file picker.</string>
+    <string name="save_no_legacy">No older saves found on this device.</string>
+    <string name="save_check_failed">Could not read older saves. Keep the app data and try again.</string>
+    <string name="save_confirm_fmt">%1$s\n\nImported saves will appear under My profiles alongside your existing saves.</string>
+    <string name="save_import_failed">Import failed. Check the backup file and available space.</string>
+    <string name="save_duplicate">These saves have already been imported.</string>
+    <string name="save_imported_fmt">Added %1$d profile(s). Tap a name under My profiles to switch.</string>
     <string name="settings_birthday">Owner\'s birthday</string>
     <string name="settings_set_birthday">Set birthday</string>
     <string name="settings_birthday_hint">The birthday can be changed once every 30 days.</string>
@@ -451,4 +468,8 @@
     <string name="update_error_no_source">The manifest has no download URL</string>
     <string name="update_error_checksum">Package checksum mismatch</string>
     <string name="update_error_download">Failed to download the package</string>
+    <string name="save_recovered">Recovered saves from a backup or earlier version. Check your progress and export a copy.</string>
+    <string name="save_update_backup">A local save copy was made before updating. Use “Find older saves on this device” in Settings to recover it.</string>
+    <string name="save_damaged">Could not load the previous save. The original data is preserved. Check for older saves or import a backup.</string>
+    <string name="save_snapshot_failed">Could not update the backup. Check available storage and export a copy.</string>
 </resources>

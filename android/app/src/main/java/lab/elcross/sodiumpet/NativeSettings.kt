@@ -22,6 +22,7 @@ import kotlin.math.roundToInt
 class NativeSettings(private val activity: UiActivity) {
     private lateinit var page: NativePage
     private val game = NativeGame
+    private val saveTransfer = SaveTransfer(activity)
     private data class Category(val title: Int, val summary: Int, val icon: Int)
     private val sections = linkedMapOf(
         "graphic" to Category(R.string.sec_graphic, R.string.summary_graphic, R.drawable.ic_settings_display),
@@ -282,6 +283,13 @@ class NativeSettings(private val activity: UiActivity) {
     }
 
     private fun profiles() {
+        game.recoveryNotice?.let { page.text(it) }
+        page.section(activity.s(R.string.save_backup))
+        page.button(activity.s(R.string.save_export)) { saveTransfer.export() }
+        page.button(activity.s(R.string.save_import)) { saveTransfer.pickBackup() }
+        page.button(activity.s(R.string.save_check_legacy)) { saveTransfer.checkLegacy() }
+        page.text(activity.s(R.string.save_scope))
+        page.section(activity.s(R.string.save_profiles))
         for (record in game.profiles.rows()) {
             val id = record.getString("id")
             val name = record.optString("name", id)

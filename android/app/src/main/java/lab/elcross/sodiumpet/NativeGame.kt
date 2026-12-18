@@ -1,12 +1,9 @@
 package lab.elcross.sodiumpet
 
 import android.content.Context
-import android.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
-import org.json.JSONTokener
 import java.io.File
-import java.io.FileNotFoundException
 import java.time.Instant
 import java.time.LocalTime
 import java.time.MonthDay
@@ -24,11 +21,10 @@ private fun JSONObject.fillMissing(defaults: JSONObject) {
 }
 
 object NativeGame {
-    private const val NS = "sodiumpet.android.v1"
     private const val NOT_READY = "NativeGame 尚未初始化，请先在 Application.onCreate 里调用 NativeGame.init(context)"
 
-    private var storeRef: AtomicFile? = null
-    private val store: AtomicFile get() = storeRef ?: error(NOT_READY)
+    private lateinit var archive: SaveArchive
+    val recoveryNotice: String? get() = archive.notice
     private var homeDir: File? = null
     private var ready = false
     private var data: JSONObject = JSONObject()
@@ -72,8 +68,9 @@ object NativeGame {
     val items get() = catalog.getJSONArray("items").rows()
     val jobs get() = catalog.getJSONArray("jobs").rows()
     val stats get() = state.getJSONObject("stats")
-    val level: Int get() {
-        var xp = state.optLong("exp")
+    val level: Int get() = levelFor(state.optLong("exp"))
+    private fun levelFor(experience: Long): Int {
+        var xp = experience
         var lv = 1
         while (lv < LEVEL_CAP && xp >= requiredXp(lv)) { xp -= requiredXp(lv); lv++ }
         return lv
@@ -94,25 +91,17 @@ object NativeGame {
     @Synchronized fun init(context: Context) {
         if (ready) return
         home = File(context.filesDir, "pet").apply { mkdirs() }
-        storeRef = AtomicFile(File(context.filesDir, "native-game.json"))
         defaults = context.resources.openRawResource(R.raw.game_catalog).bufferedReader().use { JSONObject(it.readText()) }
         reloadCatalog()
-        data = try {
-            store.openRead().bufferedReader().use { JSONObject(it.readText()) }
-        } catch (_: FileNotFoundException) {
-            JSONObject().also { result ->
-                for ((key, raw) in LegacyStorage.read(context)) {
-                    if (key.startsWith("$NS.")) {
-                        result.put(key, if (key == "$NS.active") raw else runCatching { JSONTokener(raw).nextValue() }.getOrDefault(raw))
-                    }
-                }
-            }
+        archive = SaveArchive(context.applicationContext, defaults)
+        data = archive.load()
+        profiles = data.getJSONArray("$NS.profiles")
+        if (profiles.length() == 0) {
+            val first = profile("main", "小钠", "xiaona")
+            profiles.put(first)
+            data.put("$NS.active", first.getString("id"))
         }
-        profiles = data.optJSONArray("$NS.profiles") ?: JSONArray()
-        if (profiles.length() == 0) profiles.put(profile("main", "小钠", "xiaona"))
-        data.put("$NS.profiles", profiles)
-        val savedId = data.optString("$NS.active")
-        activeProfile = profiles.rows().find { it.optString("id") == savedId }?.getString("id") ?: profiles.getJSONObject(0).getString("id")
+        activeProfile = data.getString("$NS.active")
         loadProfile()
         ready = true
         flush()
@@ -278,13 +267,28 @@ object NativeGame {
     }
     fun read(key: String): Any? = data.opt(key)
     @Synchronized fun write(key: String, value: Any) { data.put(key, value); flush() }
+    @Synchronized fun exportBackup() = archive.encode(data)
+    fun parseBackup(bytes: ByteArray) = archive.parse(bytes)
+    fun findLegacy() = archive.findLegacy()
+    fun backupSummary(backup: JSONObject) = backup.getJSONArray("$NS.profiles").rows().joinToString("\n") {
+        val id = it.getString("id")
+        val xp = backup.optJSONObject("$NS.save.$id")?.optLong("exp") ?: 0L
+        it.optString("name", id) + "  ·  Lv." + levelFor(xp)
+    }
+
+    @Synchronized fun importBackup(backup: JSONObject): Int {
+        val next = archive.merge(data, backup)
+        val added = next.getJSONArray("$NS.profiles").length() - profiles.length()
+        if (added == 0) return 0
+        archive.persist(next)
+        data = next
+        profiles = next.getJSONArray("$NS.profiles")
+        return added
+    }
+
     @Synchronized fun flush() {
-        val output = store.startWrite()
-        try {
-            output.write(data.toString().toByteArray(Charsets.UTF_8))
-            store.finishWrite(output)
-            savedAt = System.currentTimeMillis()
-        } catch (e: Exception) { store.failWrite(output); throw e }
+        archive.persist(data)
+        savedAt = System.currentTimeMillis()
     }
     fun requiredXp(level: Int) = 50L + (level - 1) * 15
     fun xpAt(level: Int) = (level - 1L) * (100L + (level - 2L) * 15L) / 2
