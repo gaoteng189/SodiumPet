@@ -52,6 +52,10 @@ CI 在 tag 上会依次做：签名构建三个包 → 上传 artifact → 挂�
 - **123 云盘同目录不允许重名**。脚本现在会先查同名文件：内容相同就复用，不同就自动把旧包移进
   回收站再传（以前要求手动加 `--replace`，CI 里没加就会退化成只发镜像）。想保留旧文件直接报错用 `--keep-existing`
 - **CI 重跑同一版本号**会重新构建，APK 字节与上次不同（时间戳），所以一定会走「替换」分支
+- **123 提示「您已被封禁，暂时无法开通直链空间」**：只是账号被限制再开通新的直链空间，
+  已经开通过的 `sodiumpet` 目录照常能上传并取稳定直链。脚本遇到开通失败会继续上传并尝试取直链；
+  判断有没有退化只看清单里的 `url` 是不是 `cdn.123clouddisk.com` 直链。若真退化成镜像，
+  本地用本次 Release 的 Universal 包重跑 `npm run update:publish -- --apk <文件> --123 --verify-full` 即可
 - 应用内更新统一下载 Universal 包；armv7 / armv8 是给手动下载用的
 - 更新口令与 123 凭据在本机 `android/local.properties`（已 gitignore），
   所以本地跑 `npm run update:publish` 不用再设环境变量

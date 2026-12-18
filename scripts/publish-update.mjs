@@ -127,9 +127,14 @@ async function resolveFrom123(apk, fileName) {
   const folder = await resolveFolder(token, folderPath)
   console.log(`123 云盘目录 ${folderPath} → fileId ${folder}`)
 
-  // 直链空间按目录启用，启用后目录里的文件才有稳定的 vip.123pan.cn 直链
-  const enabled = await enableDirectLink(token, folder)
-  if (enabled) console.log(`已为目录 ${enabled} 开启直链空间`)
+  // 直链空间按目录启用，启用后目录里的文件才有稳定的 vip.123pan.cn 直链。
+  // 开通失败不能直接中断：目录之前已开通过的话直链仍然可用，账号被限制新开通时也能继续上传并取直链。
+  try {
+    const enabled = await enableDirectLink(token, folder)
+    if (enabled) console.log(`已为目录 ${enabled} 开启直链空间`)
+  } catch (error) {
+    console.warn(`直链空间开通/确认失败（${error.message}），继续尝试上传并取直链`)
+  }
 
   const etag = createHash('md5').update(readFileSync(apk)).digest('hex')
   const existing = await findFile(token, folder, fileName)
