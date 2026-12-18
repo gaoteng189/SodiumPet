@@ -5,6 +5,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.*
@@ -21,6 +22,8 @@ class NativeGamePages(private val activity: UiActivity) {
     private var kind = "work"
     private var summary = true
     private var periodicStyle: JSONObject? = null
+    /** 商店/背包是否只看收藏 */
+    private var favOnly = false
 
     fun show(page: NativePage, tab: String) {
         this.page = page
@@ -148,6 +151,7 @@ class NativeGamePages(private val activity: UiActivity) {
     }
     private fun inventory(shop: Boolean) {
         val bag = game.state.getJSONObject("inventory")
+        val favorites = game.favoriteItems()
         page.title(if (shop) activity.s(R.string.page_shop) else activity.s(R.string.page_backpack))
         page.text(activity.s(R.string.page_money_fmt, game.state.optLong("money")))
         if (shop) {
@@ -162,18 +166,67 @@ class NativeGamePages(private val activity: UiActivity) {
         val category = if (shop) shopCategory else feedCategory
         picker(activity.s(R.string.page_item_category), categories, category) { if (shop) shopCategory = it else feedCategory = it }
         if (shop) picker(activity.s(R.string.page_effect), linkedMapOf("" to activity.s(R.string.page_all)).apply { statKeys.forEach { put(it,game.statLabel(it)) }; put("exp", activity.s(R.string.page_exp)) },effect) { effect = it }
+        page.button(if (favOnly) activity.s(R.string.page_fav_show_all) else activity.s(R.string.page_fav_only_fmt, favorites.size)) {
+            favOnly = !favOnly
+            refresh()
+        }
         val filtered = game.items.filter { item ->
             (shop || bag.optInt(item.getString("id")) > 0) && (category.isEmpty() || category == item.optString("category")) &&
+                (!favOnly || item.optString("id") in favorites) &&
                 (!shop || effect.isEmpty() || if (effect == "exp") item.optInt("exp") > 0 else item.optJSONObject("effects")?.has(effect) == true)
         }
         page.section(if (shop) activity.s(R.string.page_products_fmt, filtered.size) else activity.s(R.string.page_items_fmt, filtered.size))
-        if (filtered.isEmpty()) page.text(if (shop) activity.s(R.string.page_no_products) else activity.s(R.string.page_no_items))
+        if (filtered.isEmpty()) page.text(when {
+            favOnly && favorites.isEmpty() -> activity.s(R.string.page_no_favorite_items)
+            shop -> activity.s(R.string.page_no_products)
+            else -> activity.s(R.string.page_no_items)
+        })
         for (item in filtered) {
             val id = item.getString("id")
             val stock = if (shop) "◆ ${item.optInt("price")}" else "×${bag.optInt(id)}"
             val icon = item.optString("icon").takeUnless { it.startsWith("img:") || it.startsWith("sticker:") }.orEmpty()
-            page.button("$icon  ${game.itemName(item)}　$stock") { itemDialog(item, if (shop) "buy" else "use") }
+            itemRow(item, "$icon  ${game.itemName(item)}　$stock", id in favorites) { itemDialog(item, if (shop) "buy" else "use") }
         }
+    }
+    /** 物品行：左侧主按钮打开详情，右侧 ☆/★ 一键收藏；长按主按钮也能切换 */
+    private fun itemRow(item: JSONObject, label: String, favorite: Boolean, onClick: () -> Unit) {
+        val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        page.body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = page.dp(6) })
+        val main = Button(activity).apply {
+            text = label
+            isAllCaps = false
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            minHeight = page.dp(48)
+            setPadding(page.dp(16), page.dp(8), page.dp(16), page.dp(8))
+            setTextColor(page.colors.onSurface)
+            textSize = 15f
+            background = RippleDrawable(ColorStateList.valueOf(page.colors.accent and 0x00ffffff or 0x24000000),
+                GradientDrawable().apply { setColor(page.colors.surface2); cornerRadius = page.dp(12).toFloat() }, null)
+            setOnClickListener { onClick() }
+            setOnLongClickListener { toggleFavorite(item); true }
+        }
+        row.addView(main, LinearLayout.LayoutParams(0, -2, 1f))
+        val foreground = if (favorite) page.colors.accent else page.colors.onSurface
+        val star = Button(activity).apply {
+            text = if (favorite) "★" else "☆"
+            isAllCaps = false
+            textSize = 18f
+            gravity = Gravity.CENTER
+            minWidth = 0
+            minHeight = page.dp(48)
+            setPadding(page.dp(8), page.dp(4), page.dp(8), page.dp(4))
+            setTextColor(foreground)
+            background = RippleDrawable(ColorStateList.valueOf(foreground and 0x00ffffff or 0x24000000),
+                GradientDrawable().apply { setColor(page.colors.surface); cornerRadius = page.dp(12).toFloat() }, null)
+            contentDescription = activity.s(if (favorite) R.string.page_fav_remove else R.string.page_fav_add)
+            setOnClickListener { toggleFavorite(item) }
+        }
+        row.addView(star, LinearLayout.LayoutParams(page.dp(48), -2).apply { marginStart = page.dp(6) })
+    }
+    private fun toggleFavorite(item: JSONObject) {
+        val added = game.toggleFavoriteItem(item.getString("id"))
+        Toast.makeText(activity, activity.s(if (added) R.string.page_fav_added_fmt else R.string.page_fav_removed_fmt, game.itemName(item)), Toast.LENGTH_SHORT).show()
+        refresh()
     }
     private fun itemDialog(item: JSONObject, action: String) {
         val effects = item.optJSONObject("effects") ?: JSONObject()
@@ -186,8 +239,10 @@ class NativeGamePages(private val activity: UiActivity) {
         val xp = item.optInt("exp", (item.optInt("price") / 4.0).roundToInt().coerceIn(2,15))
         val text = game.itemDesc(item) + "\n\n" +
             (details + activity.s(R.string.page_exp_bonus_fmt, xp)).joinToString("　") + cost
+        val favorite = game.isFavoriteItem(item.getString("id"))
         AlertDialog.Builder(activity).setTitle(game.itemName(item)).setMessage(text)
             .setPositiveButton(if (action == "use") activity.s(R.string.page_use) else activity.s(R.string.page_buy)) { _, _ -> act(action,item.getString("id")) }
+            .setNeutralButton(activity.s(if (favorite) R.string.page_fav_remove else R.string.page_fav_add)) { _, _ -> toggleFavorite(item) }
             .setNegativeButton(activity.s(R.string.action_cancel),null).show()
     }
     private fun interactions() {

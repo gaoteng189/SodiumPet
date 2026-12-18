@@ -224,6 +224,13 @@
     <string name="page_price_block_fmt">\nPrice　◆ %1$d</string>
     <string name="page_use">Use</string>
     <string name="page_buy">Buy</string>
+    <string name="page_fav_only_fmt">☆ Favorites only (%1$d)</string>
+    <string name="page_fav_show_all">Show all</string>
+    <string name="page_fav_add">☆ Favorite</string>
+    <string name="page_fav_remove">★ Unfavorite</string>
+    <string name="page_fav_added_fmt">Added \"%1$s\" to favorites</string>
+    <string name="page_fav_removed_fmt">Removed \"%1$s\" from favorites</string>
+    <string name="page_no_favorite_items">No favorites yet — tap ☆ next to an item to add it</string>
     <string name="page_interact">Interact</string>
     <string name="page_job_type">Activity type</string>
     <string name="page_job_work">Work</string>

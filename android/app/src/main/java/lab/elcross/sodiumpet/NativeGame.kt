@@ -308,6 +308,20 @@ object NativeGame {
         return pool[hash % pool.size]
     }
     fun discount(item: JSONObject) = (0.7 * item.optInt("price")).roundToInt()
+    /** 收藏的物品 id（商店/背包里点 ☆ 收藏），存在当前档案的 config 里，换档案互不影响 */
+    fun favoriteItems(): Set<String> {
+        val array = config.optJSONArray("favItems") ?: return emptySet()
+        return (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }.toSet()
+    }
+    fun isFavoriteItem(id: String) = id in favoriteItems()
+    /** 切换收藏，返回切换后是否已收藏 */
+    @Synchronized fun toggleFavoriteItem(id: String): Boolean {
+        val favorites = favoriteItems().toMutableSet()
+        val added = if (id in favorites) { favorites.remove(id); false } else { favorites.add(id); true }
+        config.put("favItems", JSONArray(favorites.toList()))
+        flush()
+        return added
+    }
     private fun addStat(key: String, delta: Double) {
         if (stats.has(key) && delta.isFinite()) stats.put(key, (stats.optDouble(key) + delta).coerceIn(0.0, cap.toDouble()))
     }

@@ -225,6 +225,13 @@
     <string name="page_price_block_fmt">\n价格　◆ %1$d</string>
     <string name="page_use">使用</string>
     <string name="page_buy">购买</string>
+    <string name="page_fav_only_fmt">☆ 只看收藏（%1$d）</string>
+    <string name="page_fav_show_all">显示全部</string>
+    <string name="page_fav_add">☆ 收藏</string>
+    <string name="page_fav_remove">★ 取消收藏</string>
+    <string name="page_fav_added_fmt">已收藏「%1$s」</string>
+    <string name="page_fav_removed_fmt">已取消收藏「%1$s」</string>
+    <string name="page_no_favorite_items">还没有收藏的物品，点右侧 ☆ 就能收藏</string>
     <string name="page_interact">互动</string>
     <string name="page_job_type">活动类型</string>
     <string name="page_job_work">工作</string>
