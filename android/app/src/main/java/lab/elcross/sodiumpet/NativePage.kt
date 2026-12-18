@@ -28,7 +28,11 @@ class NativePage(val context: Context, val body: LinearLayout, val colors: PetCo
         body.addView(this)
     }
 
-    fun button(label: String, onClick: () -> Unit) = Button(context).apply {
+    fun button(label: String, onClick: () -> Unit) = button(label).apply {
+        setOnClickListener { onClick() }
+    }
+
+    fun button(label: String) = Button(context).apply {
         text = label
         isAllCaps = false
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
@@ -38,7 +42,6 @@ class NativePage(val context: Context, val body: LinearLayout, val colors: PetCo
         textSize = 15f
         background = RippleDrawable(ColorStateList.valueOf(colors.accent and 0x00ffffff or 0x24000000),
             GradientDrawable().apply { setColor(this@NativePage.colors.surface2); cornerRadius = dp(12).toFloat() }, null)
-        setOnClickListener { onClick() }
         body.addView(this, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) })
     }
 }

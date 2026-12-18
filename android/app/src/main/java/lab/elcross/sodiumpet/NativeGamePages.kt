@@ -149,17 +149,34 @@ class NativeGamePages(private val activity: UiActivity) {
         timer.post(update)
         page.button(activity.s(R.string.page_cancel_job)) { act("canceljob") }
     }
+    private fun markGiftClaimed(button: Button) {
+        // 系统禁用动画会把 elevation 清零。保留底影，让按压时抬起的按钮回到原位。
+        button.stateListAnimator = null
+        button.elevation = page.dp(2).toFloat()
+        button.isEnabled = false
+        button.setText(R.string.page_daily_gift_claimed)
+        button.setTextColor(page.colors.onVariant)
+        if (button.translationZ != 0f) button.animate().translationZ(0f).setDuration(140).start()
+    }
+
     private fun inventory(shop: Boolean) {
         val bag = game.state.getJSONObject("inventory")
         val favorites = game.favoriteItems()
         page.title(if (shop) activity.s(R.string.page_shop) else activity.s(R.string.page_backpack))
-        page.text(activity.s(R.string.page_money_fmt, game.state.optLong("money")))
+        fun balance() = activity.s(R.string.page_money_fmt, game.state.optLong("money"))
+        val money = page.text(balance())
         if (shop) {
             val item = game.special()
             page.section(activity.s(R.string.page_daily_deal))
             page.button("${game.itemName(item)}　◆ ${game.discount(item)}") { itemDialog(item, "daily:buy") }
-            val claimed = game.state.optString("dailyGiftDay") == game.today()
-            page.button(if (claimed) activity.s(R.string.page_daily_gift_claimed) else activity.s(R.string.page_daily_gift)) { act("daily:gift") }.isEnabled = !claimed
+            val gift = page.button(activity.s(R.string.page_daily_gift))
+            if (game.state.optString("dailyGiftDay") == game.today()) {
+                markGiftClaimed(gift)
+            } else gift.setOnClickListener {
+                activity.toast(game.action("daily:gift"))
+                money.text = balance()
+                markGiftClaimed(gift)
+            }
         }
         val categories = linkedMapOf("" to activity.s(R.string.page_all))
         for (key in listOf("meal","drink","drug","gear","book","gift")) categories[key] = game.categoryLabel(key)
