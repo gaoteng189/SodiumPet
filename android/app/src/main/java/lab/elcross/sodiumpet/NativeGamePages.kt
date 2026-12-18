@@ -195,6 +195,7 @@ class NativeGamePages(private val activity: UiActivity) {
             orientation = LinearLayout.HORIZONTAL
             isBaselineAligned = false
             gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
         }
         page.body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = page.dp(10) })
         val main = Button(activity).apply {
