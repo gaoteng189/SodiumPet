@@ -461,7 +461,10 @@ body,
   flex-wrap: wrap;
 }
 
+/* 统计面板/统计总结内容过长时，需要让 .detail 容器真正滚动：
+   flex 子项默认会被压缩，导致内部 overflow:hidden 直接裁掉内容 */
 .detail > * { flex-shrink: 0; }
+.detail .stat-table { overflow: visible; }
 .periodic-scroll { overflow-x: auto; }
 .element-results { display: flex; flex-wrap: wrap; gap: 8px; }
 .element-results [aria-pressed='true'] { outline: 2px solid var(--accent); }

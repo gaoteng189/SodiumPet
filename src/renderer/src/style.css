@@ -67,3 +67,10 @@ body[data-view='chat'] #root,
 body[data-view='bubble'] #root {
   background: transparent !important;
 }
+
+.el-cfg { font-size: 9px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; display: block; }
+
+/* 多个元素徽章并排时不挤压 */
+.panel-lv-wrap { display: inline-flex; align-items: stretch; gap: 4px; max-width: 100%; overflow: hidden; vertical-align: middle; }
+.panel-lv-wrap .el-badge { min-width: 0; flex: 0 1 auto; }
+.panel-lv-wrap .el-z { font-size: 10px; }

@@ -12,7 +12,7 @@ interface SubItem {
   label: string
   tab?: string
   arg?: string
-  action?: 'sleep' | 'storage' | 'editor' | 'music' | 'quit' | 'canceljob' | 'chatwindow'
+  action?: 'sleep' | 'storage' | 'editor' | 'music' | 'quit' | 'canceljob' | 'chatwindow' | 'detail'
 }
 
 const CATS: Array<{ id: Cat; label: string }> = [
@@ -73,7 +73,7 @@ export default function Menu(): React.ReactElement {
     ],
     panel: [
       { label: '状态', tab: 'panel' },
-      { label: '详细', tab: 'detail' },
+      { label: '详细', action: 'detail' },
       { label: '任务', tab: 'interact' },
       { label: '资料库', action: 'storage' }
     ],
@@ -115,6 +115,10 @@ export default function Menu(): React.ReactElement {
     }
     if (item.action === 'canceljob') {
       void api()?.action('canceljob')
+      return
+    }
+    if (item.action === 'detail') {
+      api()?.openDetail()
       return
     }
     if (item.action === 'music') {

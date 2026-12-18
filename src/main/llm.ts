@@ -26,6 +26,40 @@ export class ChatService {
     return full
   }
 
+  /** 纯文本补全（不带桌宠人设、不写入聊天历史），用于资料整理 */
+  async completeRaw(system: string, user: string): Promise<string> {
+    const cfg = this.getConfig()
+    if (!cfg.enabled || !cfg.apiKey) throw new Error('LLM 未配置')
+    const base = String(cfg.baseUrl || '')
+      .trim()
+      .replace(/\/+$/, '')
+      .replace(/\/chat\/completions$/i, '')
+    const res = await fetch(`${base}/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.apiKey}` },
+      body: JSON.stringify({
+        model: cfg.model,
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: user }
+        ],
+        temperature: 0.3,
+        max_tokens: 260,
+        stream: false
+      }),
+      signal: AbortSignal.timeout(30_000)
+    })
+    if (!res.ok) {
+      const body = await res.text().catch(() => '')
+      throw new Error(`HTTP ${res.status} ${body.slice(0, 160)}`)
+    }
+    const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> }
+    return String(json.choices?.[0]?.message?.content ?? '')
+      .replace(/<think[\s\S]*?<\/think>/gi, '')
+      .replace(/<\/?(?:think|thinking)>/gi, '')
+      .trim()
+  }
+
   /** 流式请求：每收到一段 delta 就回调一次，返回完整回复 */
   async askStream(
     text: string,

@@ -1,4 +1,4 @@
-import { NORMAL_ITEM_NAMES } from '../shared/flavor'
+import { FLAVOR_LABELS, NORMAL_ITEM_NAMES } from '../shared/flavor'
 import {
   app,
   BrowserWindow,
@@ -223,6 +223,45 @@ function sanitizeId(name: string): string {
 
 function profileRoot(): string {
   return path.join(HOME, 'data', 'profiles', profileId)
+}
+
+/**
+ * 立即清理 save/ 下不再对应任何档案的 json。
+ * （档案改名 / 删除后，旧文件不该继续留在镜像目录里）
+ */
+function pruneSaveMirror(): void {
+  try {
+    const saveDir = path.join(HOME, 'save')
+    const profDir = path.join(HOME, 'data', 'profiles')
+    if (!fs.existsSync(profDir)) return
+    fs.mkdirSync(saveDir, { recursive: true })
+    const expected = new Set<string>()
+    for (const id of fs.readdirSync(profDir)) {
+      expected.add(id + '.json')
+      try {
+        const meta = JSON.parse(
+          fs.readFileSync(path.join(profDir, id, 'profile.json'), 'utf8')
+        ) as { name?: string }
+        if (meta.name) {
+          const name = String(meta.name).replace(/[\\/:*?"<>|]/g, '_').slice(0, 40)
+          if (name) expected.add(name + '.json')
+        }
+      } catch {
+        /* 用 id */
+      }
+    }
+    for (const f of fs.readdirSync(saveDir)) {
+      if (!f.toLowerCase().endsWith('.json')) continue
+      if (expected.has(f)) continue
+      try {
+        fs.rmSync(path.join(saveDir, f), { force: true })
+      } catch {
+        /* 忽略单个失败 */
+      }
+    }
+  } catch (err) {
+    console.warn('[save] 镜像清理失败', err)
+  }
 }
 
 function readProfileFromConfig(): string {
@@ -1065,6 +1104,8 @@ function createBubbleWindow(): void {
   })
 }
 
+let lastAutoBuyAt = 0
+
 function positionBubble(): void {
   if (!mainWindow || !bubbleWindow) return
   const b = mainWindow.getBounds()
@@ -1224,6 +1265,74 @@ async function webSearchAll(q: string): Promise<string> {
   const r1 = await webSearch(q)
   if (r1) return r1
   return webSearchBing(q)
+}
+
+// 清洗联网搜索到的元素描述：去掉百科样板文/广告/「阅读更多」，按句子截断
+function cleanElementInfo(raw: string): string {
+  // 去掉网页残留：HTML 标签、实体（含 &#0183; 这类）、引用角标、日期、来源后缀
+  const junk = /(百度百科|维基百科|内容开放|自由的网络百科全书|服务所有互联网用户|中文知识性百科|广告|下载|客户端|官网|淘宝|京东|优惠|小说|游戏|视频|直播|阅读更多|展开|收起|查看更多|进入词条|播报|周报|行情|股价|期货|涨|跌|价格|市值|公告|采购|招标)/
+  const text = raw
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&#\d+;/g, ' ')
+    .replace(/&[a-zA-Z#0-9]{1,8};/g, ' ')
+    .replace(/\[[0-9]{1,3}\]/g, ' ')
+    .replace(/\([^)]{0,24}?(19|20)\d{2}[^)]{0,24}?\)/g, ' ')
+    .replace(/(19|20)\d{2}年\d{1,2}月\d{1,2}日/g, ' ')
+    .replace(/_?百度百科/g, ' ')
+    .replace(/[-—–]\s*知乎/g, ' ')
+    .replace(/[\u0000-\u001f]/g, ' ')
+    .replace(/\.{2,}|…+/g, '。')
+    .replace(/[：:]\s*[；;]/g, '；')
+    .replace(/[；;]\s*[：:]/g, '；')
+    .replace(/。{2,}/g, '。')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const sentences = text
+    .split(/(?<=[。！？；.!?])/)
+    .map((s) => s.trim())
+    .map((s) => {
+      // 「钠（金属元素）：钠（Sodium…）」这类来源前缀去掉
+      const colon = s.indexOf('：')
+      let out = colon > 0 && colon <= 24 ? s.slice(colon + 1).trim() : s
+      // 去掉「1、」「2.」这类列表序号
+      out = out.replace(/^\d+[、.．]\s*/, '')
+      return out
+    })
+    // 丢掉来源被截断的半句（不以句末标点结尾的）
+    .filter((s) => s.length >= 8 && /[。！？；.!?]$/.test(s) && !junk.test(s))
+  // 按「像不像元素介绍」打分，挑最相关的几句，再按原顺序拼回去
+  const looksLikeInfo = (s: string): number => {
+    let score = 0
+    if (/元素符号|是一种|原子序数|相对原子质量|熔点|沸点|密度|硬度|单质|金属/.test(s)) score += 3
+    if (/化学性质|物理性质|用途|应用|反应|化合物/.test(s)) score += 2
+    if (/摄入|危害|安全|有毒/.test(s)) score += 1
+    return score
+  }
+  const ranked = sentences
+    .map((s, i) => ({ s, i, score: looksLikeInfo(s) }))
+    .filter((x) => x.score > 0 && !/[将以和与的及或]$/.test(x.s.replace(/[。！？；.!?]$/, '')))
+    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .slice(0, 4)
+    .sort((a, b) => a.i - b.i)
+  const seen = new Set<string>()
+  const picked: string[] = []
+  let len = 0
+  for (const x of ranked) {
+    const key = x.s.slice(0, 24)
+    if (seen.has(key)) continue
+    if (len + x.s.length > 420 && picked.length >= 2) break
+    seen.add(key)
+    picked.push(x.s)
+    len += x.s.length
+  }
+  let out = picked.join('').trim()
+  if (!out) return '（没搜到干净的资料，稍后再试）'
+  if (out.length > 420) {
+    const cut = out.slice(0, 420)
+    const last = Math.max(cut.lastIndexOf('。'), cut.lastIndexOf('；'), cut.lastIndexOf('！'), cut.lastIndexOf('？'))
+    out = last > 80 ? cut.slice(0, last + 1) : cut + '…'
+  }
+  return out
 }
 
 async function captureScreenDataUrl(): Promise<string> {
@@ -1427,11 +1536,54 @@ function scheduleEvents(): void {
         say(acc.bark, 7000)
       }
     }
-    // 自动购买：饿了自己买饭团
+    // 自动购买：按最紧急的状态需求挑东西，买完立刻用（好感度不作为购买触发条件）
     const cfgNow = store.getConfig()
-    if (cfgNow.autoBuy && snapNow.stats.satiety < 25 && snapNow.money >= 12) {
-      const r = store.autoBuy('riceball')
-      if (r.ok) say('（自己翻出钱包）肚子好饿……我先买个饭团垫一下 (๑´ڡ`๑)', 6000)
+    if (
+      cfgNow.autoBuy &&
+      !snapNow.job &&
+      !snapNow.sleeping &&
+      Date.now() - lastAutoBuyAt > 90_000
+    ) {
+      const st = snapNow.stats
+      const flavorNow = currentFlavor()
+      const needs: Array<{ key: 'satiety' | 'paraffin' | 'electron' | 'mood' | 'oxidation'; urgent: number }> = [
+        { key: 'satiety', urgent: st.satiety < 30 ? 30 - st.satiety : 0 },
+        { key: 'paraffin', urgent: st.paraffin < 25 ? 25 - st.paraffin : 0 },
+        { key: 'electron', urgent: st.electron < 25 ? 25 - st.electron : 0 },
+        { key: 'mood', urgent: st.mood < 30 ? 30 - st.mood : 0 },
+        { key: 'oxidation', urgent: st.oxidation > 70 ? st.oxidation - 70 : 0 }
+      ]
+      const need = needs.filter((n) => n.urgent > 0).sort((a, b) => b.urgent - a.urgent)[0]
+      if (need) {
+        const boost = need.key === 'oxidation' ? -1 : 1
+        const candidates = ITEMS.filter((it) => {
+          if (it.price > snapNow.money) return false
+          const v = (it.effects as Record<string, number>)[need.key] ?? 0
+          if (boost === 1 ? v <= 0 : v >= 0) return false
+          // 别买会明显加重当前最紧急状态的东西
+          const ox = (it.effects as Record<string, number>).oxidation ?? 0
+          if (ox > 12) return false
+          return true
+        }).sort((a, b) => {
+          const invA = snapNow.inventory[a.id] ?? 0
+          const invB = snapNow.inventory[b.id] ?? 0
+          if ((invA > 0) !== (invB > 0)) return invA > 0 ? 1 : -1
+          return a.price - b.price
+        })
+        const pick = candidates.length
+          ? candidates[Math.floor(Math.random() * Math.min(candidates.length, 4))]
+          : null
+        if (pick) {
+          const bought = store.autoBuy(pick.id)
+          if (bought.ok) {
+            store.action('use', pick.id)
+            lastAutoBuyAt = Date.now()
+            const itemName = flavorNow === 'normal' ? (pick.nameNormal ?? pick.name) : pick.name
+            const label = FLAVOR_LABELS[flavorNow as 'chemistry' | 'normal'][need.key]
+            say('（自己翻出钱包）有点' + label + '的问题，买个' + itemName + '~ (๑´ڡ`๑)', 6000)
+          }
+        }
+      }
     }
     // 作息：到点自动睡觉 / 起床
     const hhmm = new Date().toTimeString().slice(0, 5)
@@ -1985,7 +2137,9 @@ function bindStoreBroadcast(): void {
   const mirrorAllProfiles = (): void => {
     try {
       const dir = path.join(HOME, 'data', 'profiles')
-      fs.mkdirSync(path.join(HOME, 'save'), { recursive: true })
+      const saveDir = path.join(HOME, 'save')
+      fs.mkdirSync(saveDir, { recursive: true })
+      const expected = new Set<string>()
       for (const id of fs.readdirSync(dir)) {
         const base = path.join(dir, id)
         const saveFile = path.join(base, 'save.json')
@@ -1998,13 +2152,25 @@ function bindStoreBroadcast(): void {
           /* 用 id */
         }
         try {
-          fs.copyFileSync(saveFile, path.join(HOME, 'save', name + '.json'))
+          fs.copyFileSync(saveFile, path.join(saveDir, name + '.json'))
+          expected.add(name + '.json')
+          expected.add(id + '.json')
         } catch {
           /* 忽略单个失败 */
         }
         try {
           const dest = backupDirFor(name)
           copyProfileAssets(base, dest)
+        } catch {
+          /* 忽略单个失败 */
+        }
+      }
+      // 档案改名/删除后，旧 json 不再对应任何档案，直接清理
+      for (const f of fs.readdirSync(saveDir)) {
+        if (!f.toLowerCase().endsWith('.json')) continue
+        if (expected.has(f)) continue
+        try {
+          fs.rmSync(path.join(saveDir, f), { force: true })
         } catch {
           /* 忽略单个失败 */
         }
@@ -2664,7 +2830,11 @@ function registerIpc(): void {
     }
   })
   guardedHandle(ipcMain, 'pet:config:get', () => store.getConfig())
-  guardedHandle(ipcMain, 'pet:config:set', (_e, patch: Partial<PetConfig>) => store.setConfig(patch))
+  guardedHandle(ipcMain, 'pet:config:set', (_e, patch: Partial<PetConfig>) => {
+    const next = store.setConfig(patch)
+    if (patch && typeof patch === 'object' && 'tabIcons' in patch) pruneIcons()
+    return next
+  })
 
   guardedHandle(ipcMain, 'pet:photos:list', () => media.photos)
   guardedHandle(ipcMain, 'pet:photos:import', async () => {
@@ -2741,9 +2911,24 @@ function registerIpc(): void {
     if (elementInfoCache[key]) return { text: elementInfoCache[key], cached: true }
     const q = `${name}元素 ${symbol} 物理性质 化学性质 特征`
     const raw = await webSearchAll(q)
-    const text = raw
-      ? raw.replace(/&#?\\w+;/g, ' ').replace(/\\s+/g, ' ').slice(0, 400)
-      : '（暂时没查到，网络可能不通）'
+    let text: string
+    if (!raw) {
+      text = '（暂时没查到，网络可能不通）'
+    } else {
+      const cfg = store.getLlm()
+      let summary = ''
+      if (cfg.enabled && cfg.apiKey) {
+        try {
+          summary = await chatService.completeRaw(
+            '你是资料整理助手。根据给定搜索摘要，只输出中文结论，去掉广告、行情、百科套话，不要客套或解释自己。',
+            `搜索摘要如下：\n${raw.slice(0, 1800)}\n\n请用 2~3 句话概括「${name}（${symbol}）」元素的主要物理/化学性质和常见用途，不超过 200 字。`
+          )
+        } catch {
+          summary = ''
+        }
+      }
+      text = summary.trim() ? summary.trim().slice(0, 420) : cleanElementInfo(raw)
+    }
     if (raw) {
       elementInfoCache[key] = text
       try {
@@ -2776,12 +2961,38 @@ function registerIpc(): void {
     }
   })
 
+  // 清理 data/icons 下不再被引用的自定义图标（替换图标后旧文件不会越积越多）
+  const pruneIcons = (): void => {
+    try {
+      const iconDir = path.join(HOME, 'data', 'icons')
+      if (!fs.existsSync(iconDir)) return
+      const used = JSON.stringify(snapshotCatalog()) + JSON.stringify(store.getConfig().tabIcons ?? {})
+      const usedNames = new Set<string>()
+      for (const m of used.matchAll(/img:icons\/([^"\\]+)/g)) usedNames.add(m[1])
+      const now = Date.now()
+      for (const f of fs.readdirSync(iconDir)) {
+        if (usedNames.has(f)) continue
+        const abs = path.join(iconDir, f)
+        try {
+          // 刚导入还没保存的图标先别动
+          if (now - fs.statSync(abs).mtimeMs < 3600_000) continue
+          fs.rmSync(abs, { force: true })
+        } catch {
+          /* 忽略单个失败 */
+        }
+      }
+    } catch (err) {
+      console.warn('[icon] 清理失败', err)
+    }
+  }
+
   guardedHandle(ipcMain, 'pet:catalog:get', () => snapshotCatalog())
   guardedHandle(ipcMain, 'pet:catalog:save', (_e, data: unknown) => {
     try {
       const catalogPath = path.join(HOME, 'data', 'catalog.json')
       fs.writeFileSync(catalogPath, JSON.stringify(data, null, 2), 'utf8')
       applyCatalog(data as never)
+      pruneIcons()
       for (const w of BrowserWindow.getAllWindows()) {
         if (!w.isDestroyed()) w.webContents.send('pet:catalog:changed')
       }
@@ -2802,17 +3013,20 @@ function registerIpc(): void {
     const skin = sanitizeId(String(skinId)) || 'xiaona'
     fs.mkdirSync(path.join(HOME, 'data', 'profiles', id), { recursive: true })
     writeProfileMeta(id, { name: String(name).trim() || id, skinId: skin, flavor: skinFlavorOf(skin) })
+    setTimeout(pruneSaveMirror, 200)
     return listProfiles()
   })
   guardedHandle(ipcMain, 'pet:profiles:rename', (_e, id: string, name: string) => {
     const pid = sanitizeId(String(id))
     writeProfileMeta(pid, { name: String(name).trim() || pid })
     if (pid === profileId) store.renamePet(String(name))
+    setTimeout(pruneSaveMirror, 200)
     return listProfiles()
   })
   guardedHandle(ipcMain, 'pet:profiles:del', (_e, id: string) => {
     const pid = sanitizeId(String(id))
     if (pid === profileId) return listProfiles()
+    setTimeout(pruneSaveMirror, 200)
     const target = path.join(HOME, 'data', 'profiles', pid)
     if (target.startsWith(path.join(HOME, 'data', 'profiles'))) {
       fs.rmSync(target, { recursive: true, force: true })

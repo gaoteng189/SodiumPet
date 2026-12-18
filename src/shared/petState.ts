@@ -42,6 +42,8 @@ export interface PetSave {
   jobsDone: number
   /** 使用/任务次数统计，key 形如 use:bread / job:wash */
   counters: Record<string, number>
+  /** 旧存档统计修复标记（一次性把购买次数补齐到使用次数） */
+  countersFixed?: boolean
   /** 累计在线时长（毫秒） */
   playtimeMs: number
   /** 主人生日 MM-DD（每月只能改一次） */
@@ -85,7 +87,7 @@ export function clamp(v: number, min = 0, max = 100): number {
  * 状态条上限随等级增长：每到一个门槛 +10，门槛间隔逐级拉大。
  * 5,15,30,50,75,105,140,180,225,275 级分别 +10，最高 200。
  */
-export const STAT_CAP_TIERS = [5, 15, 30, 50, 75, 105, 140, 180, 225, 275]
+export const STAT_CAP_TIERS = [5, 15, 30, 50, 75, 105, 140, 180, 225, 275, 320]
 
 export function statCapForLevel(level: number): number {
   return 100 + STAT_CAP_TIERS.filter((t) => level >= t).length * 10
@@ -422,10 +424,27 @@ export function applyElapsed(save: PetSave, seconds: number, now = Date.now(), c
   }
 }
 
-/** 普通文本模式允许的等级上限（大于化学的 118，便于倍率计算） */
-export const LEVEL_CAP_NORMAL = 300
-/** 化学文本模式显示上限 */
-export const LEVEL_CAP_CHEM = 118
+/** 普通文本模式允许的等级上限（与化学模式统一为 354） */
+export const LEVEL_CAP_NORMAL = 354
+/** 化学文本模式显示上限：118 个元素 × 3 轮 = 354 */
+export const LEVEL_CAP_CHEM = 354
+/** 一个「周期表」段的元素数（H~Og） */
+export const CHEM_BLOCK = 118
+/** 化学等级最多显示几段（3 段 → 最高 3 个 Og） */
+export const CHEM_BLOCKS_MAX = 3
+
+/**
+ * 化学等级对应的显示段：前 (n-1) 段固定为 118(Og)，最后一段是当前元素。
+ * Lv.1 → [H]；Lv.118 → [Og]；Lv.119 → [Og, H]；Lv.237 → [Og, Og, H]；Lv.354 → [Og, Og, Og]
+ */
+export function chemLevelBlocks(level: number): number[] {
+  const lv = Math.max(1, Math.min(LEVEL_CAP_CHEM, Math.floor(level)))
+  const blocks = Math.min(CHEM_BLOCKS_MAX, Math.floor((lv - 1) / CHEM_BLOCK) + 1)
+  const out: number[] = []
+  for (let i = 0; i < blocks - 1; i++) out.push(CHEM_BLOCK)
+  out.push(((lv - 1) % CHEM_BLOCK) + 1)
+  return out
+}
 
 /** 升到 level+1 需要的经验：随等级递增，避免前期飞快升级 */
 export function expForNext(level: number): number {
@@ -442,13 +461,13 @@ export function expUntil(level: number): number {
 export function levelOf(exp: number): number {
   let lv = 1
   let acc = 0
-  while (lv < 500) {
+  while (lv < LEVEL_CAP_CHEM) {
     const need = expForNext(lv)
     if (exp < acc + need) break
     acc += need
     lv += 1
   }
-  return lv
+  return Math.min(lv, LEVEL_CAP_CHEM)
 }
 
 /** 等级越高，任务收益倍率越高（每 5 级 +5%，封顶 2.0） */
@@ -458,6 +477,11 @@ export function rewardMultiplier(level: number): number {
 
 export function expProgress(exp: number): { level: number; cur: number; need: number } {
   const level = levelOf(exp)
+  // 满级后不再涨等级，进度条固定为满
+  if (level >= LEVEL_CAP_CHEM) {
+    const need = expForNext(LEVEL_CAP_CHEM)
+    return { level: LEVEL_CAP_CHEM, cur: need, need }
+  }
   let acc = 0
   for (let l = 1; l < level; l++) acc += expForNext(l)
   return { level, cur: exp - acc, need: expForNext(level) }

@@ -70,6 +70,18 @@ export class StateStore {
       return createSave(now)
     }
 
+    // 旧存档统计修复：v0.2.9 之前的自动购买没有记录 buy: 计数，
+    // 导致「使用次数 > 购买次数」；这里一次性把购买次数补齐到使用次数
+    if (!save.countersFixed) {
+      for (const key of Object.keys(save.counters ?? {})) {
+        if (!key.startsWith('use:')) continue
+        const id = key.slice(4)
+        const buyKey = 'buy:' + id
+        const used = save.counters[key] ?? 0
+        if ((save.counters[buyKey] ?? 0) < used) save.counters[buyKey] = used
+      }
+      save.countersFixed = true
+    }
     const elapsed = Math.min(Math.max((now - save.lastTick) / 1000, 0), OFFLINE_CAP_SECONDS)
     if (elapsed > 0) {
       // 离线掉落实测太快：按在线速率的一半结算（在线 tick 不受影响）
@@ -282,9 +294,12 @@ export class StateStore {
     const now = Date.now()
     let result: ActionResult
     switch (name) {
-      case 'buy':
-        result = buy(this.save, String(payload), 1)
+      case 'buy': {
+        const id = String(payload)
+        result = buy(this.save, id, 1)
+        if (result.ok) this.save.counters[`buy:${id}`] = (this.save.counters[`buy:${id}`] ?? 0) + 1
         break
+      }
       case 'use': {
         const id = String(payload)
         result = useItem(this.save, id)
@@ -315,8 +330,9 @@ export class StateStore {
         result = { ok: false, message: '未知操作' }
     }
     if (result.ok) {
-      if (name === 'use') this.pushLog('使用了 ' + String(payload))
-      if (name === 'buy') this.pushLog('购买了 ' + String(payload))
+      const logItemName = (id: string): string => itemById(id)?.name ?? id
+      if (name === 'use') this.pushLog('使用了 ' + logItemName(String(payload)))
+      if (name === 'buy') this.pushLog('购买了 ' + logItemName(String(payload)))
       if (name === 'work') this.pushLog('开始了任务')
       if (name === 'pet') this.pushLog('被摸了摸头')
       if (name === 'sleep') this.pushLog(this.save.sleeping ? '睡着了' : '醒了')
@@ -359,6 +375,10 @@ export class StateStore {
   autoBuy(itemId: string): ActionResult {
     const r = buy(this.save, itemId, 1)
     if (r.ok) {
+      // 自动购买也算购买次数（之前漏记，导致「使用 > 购买」的统计错乱）
+      this.save.counters[`buy:${itemId}`] = (this.save.counters[`buy:${itemId}`] ?? 0) + 1
+      this.pushLog('自动购买了 ' + (itemById(itemId)?.name ?? itemId))
+      this.checkAchievements()
       this.emit()
       this.saveNow()
     }
